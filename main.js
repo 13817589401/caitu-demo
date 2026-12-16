@@ -48,7 +48,7 @@ function lock(){
  rev++;clearTimeout(idle)
  $('viewer').replaceChildren();$('viewer').hidden=true;view=null;window.portal=null
  $('shelf').hidden=true;$('login').hidden=false;$('cards').replaceChildren()
- $('filter').options.length=1;$('find').value='';$('stats').textContent=''
+ $('facet').options.length=1;$('filter').options.length=1;$('find').value='';$('stats').textContent=''
  document.title='财兔 · 管理人资料库';clearSecret();statusText('');window.scrollTo(0,0)
 }
 window.addEventListener('pagehide',lock)
@@ -74,10 +74,14 @@ function gallery(){
   open.onclick=()=>openProfile(m.slug,'a');show.onclick=()=>openProfile(m.slug,'b/0/0')
   foot.append(open,show);tile.append(row,el('p',m.lead.title),foot)
   tile.dataset.type=m.t
-  tile.dataset.match=[m.name,m.company,m.t,m.lead.title,...m.b.map(c=>c.tab)].join(' ').toLowerCase()
+  tile.dataset.topics=m.discover.join('|')
+  tile.dataset.match=[m.name,m.company,m.t,m.lead.title,...m.discover,...m.b.map(c=>c.tab)].join(' ').toLowerCase()
   cards.append(tile)
  }
  for(const t of opts)$('filter').add(new Option(t,t))
+ const topics=['量化选股','量化选股策略','组合中的量化选股','指数增强','市场中性','股票多空','CTA','宏观策略','多资产','套利','期权','可转债','债券','择时','日内交易']
+ const pick=$('facet');pick.options.length=1
+ for(const t of topics)if(window.portal.profiles.some(m=>m.discover.includes(t)))pick.add(new Option(t,t))
  $('cards').replaceChildren(cards)
  $('login').hidden=true;$('shelf').hidden=false
  filter();window.scrollTo(0,0)
@@ -86,13 +90,13 @@ function filter(){
  let n=0
  const value=$('find').value.trim().toLowerCase(),chosen=$('filter').value
  for(const tile of $('cards').children){
-  tile.hidden=Boolean(chosen&&chosen!==tile.dataset.type)||!tile.dataset.match.includes(value)
+  tile.hidden=Boolean($('facet').value&&!tile.dataset.topics.split('|').includes($('facet').value))||Boolean(chosen&&chosen!==tile.dataset.type)||!tile.dataset.match.includes(value)
   if(!tile.hidden)n++
  }
- $('stats').textContent=n+' 家管理人　·　'+(chosen||($('filter').options.length-1)+' 类策略')
+ $('stats').textContent=n+' 家管理人　·　'+($('facet').value||chosen||($('filter').options.length-1)+' 类策略')
  $('empty').hidden=n>0
 }
-$('find').oninput=filter;$('filter').onchange=filter
+$('facet').onchange=filter;$('find').oninput=filter;$('filter').onchange=filter
 $('unlock').addEventListener('submit',async e=>{
  e.preventDefault()
  if(busy)return

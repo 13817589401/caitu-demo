@@ -1363,6 +1363,7 @@ async function pane(id){
    section.innerHTML='<div class="lib-title"><h1><em>'+pad(j+1)+'</em>'+sec.title+'</h1><span>'+esc(m.name)+'</span></div>'+
    (sec.id==='profile'?'<div class="identity"><b>'+esc(d.names.join(' · ')||m.name)+'</b><span>资料更新　'+esc(d.updatedAt?.split('T')[0])+'</span></div>':'')+
    (sec.id==='coverage'?'<div class="identity"><b>资料更新　'+esc(d.updatedAt?.split('T')[0])+'</b></div><div class="sizes">'+[['事实',d.facts.length],['策略',d.strategies.length],['产品与份额',d.products.length],['材料',d.sources.length],['图谱节点',d.atlas.nodeCount],['关系',d.atlas.edgeCount]].map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString('zh-CN')+'</strong></div>').join('')+'</div>':'')+
+   (sec.id==='strategies'&&m.lineage?msGraphic(true):'')+
    (sec.choices.length?'<div class="catalog-tools"><div>'+sec.choices.map((tab,i)=>'<button data-kind="'+i+'">'+tab.name+' <span>'+tab.rows.length+'</span></button>').join('')+'</div><input type="search" aria-label="查找'+sec.title+'" placeholder="查找名称、正文或出处"></div><div class="matches"></div>':'')
    library.append(section)
    if(sec.id==='profile')topicSearch(section,d)
@@ -1559,16 +1560,17 @@ function linkedRows(d,r){
   const item=nodes.get(id)
   item.labels.add(arrow+' '+rel)
   if(rel===d.links.primary)item.rank=-2
+  if(m.lineage?.relations.some(x=>x.relation===rel))item.rank=-3
   if(t.kind==='fact'&&t.locators?.some(v=>v.quote))item.rank=Math.min(4.5,item.rank)
  }
  return [...nodes.values()].sort((a,b)=>a.rank-b.rank)
 }
-function relationPage(r,d){
+function relationPage(r,d,focus=null){
  const hits=linkedRows(d,r),cats=[...new Set(hits.map(({t})=>t.category))]
- const text=humanBody(r,d)
+ const text=focus?.quote||humanBody(r,d)
  const quotes=(r.locators||[]).filter(loc=>loc.quote&&loc.lines?.[0]&&d.index.get(loc.source_id)?.readable&&(r.sourceIds||[]).includes(loc.source_id))
  const quote=quotes.length===1?'<div class="source-lines"><blockquote>'+esc(quotes[0].quote)+'</blockquote>'+refLine(quotes[0].source_id,d,quotes[0].lines[0],'L'+quotes[0].lines[0])+'</div>':''
- return relationTrail(d)+'<div class="rel-bar"><b>'+esc(r.category)+' · '+hits.length+' 个关联对象</b>'+itemButton(r.id,'完整资料','inline-action')+'</div>'+(text?'<p>'+esc(text)+'</p>':'')+quote+
+ return relationTrail(d)+'<div class="rel-bar"><b>'+esc(r.category)+' · '+hits.length+' 个关联对象</b>'+(focus?'<button class="inline-action" data-record="'+esc(r.id)+'" data-context="'+esc(Object.keys(m.refs).find(k=>m.refs[k]===focus))+'">完整资料</button>':itemButton(r.id,'完整资料','inline-action'))+'</div>'+(text?'<p>'+esc(text)+'</p>':'')+quote+
  '<div class="filter-rel"><select aria-label="关系对象" id="rel-kind"><option value="">全部对象</option>'+cats.map(z=>'<option>'+esc(z)+'</option>').join('')+'</select><input id="rel-query" placeholder="筛选相邻对象" type="search" aria-label="筛选相邻对象"></div><div id="edge-list"></div>'
 }
 function drawRelations(d,r){
@@ -1587,7 +1589,7 @@ function drawRelations(d,r){
  }).join('')+(subset.length?'':'<p>没有匹配的对象</p>')+(subset.length>12?'<nav class="pages"><button data-move="-1" '+(!p?'disabled':'')+'>上一页</button>'+(p+1)+' / '+Math.ceil(subset.length/12)+'<button data-move="1" '+((p+1)*12>=subset.length?'disabled':'')+'>下一页</button></nav>':'')
  all('[data-move]').forEach(b=>b.onclick=()=>{p+=+b.dataset.move;draw();modal.scrollTop=0})
  }
- all('[data-trace]').forEach(b=>b.onclick=()=>{stack.length=Number(b.dataset.trace)+1;const last=stack.at(-1);explore(last.id,last.kind,last.line,true)})
+ all('[data-trace]').forEach(b=>b.onclick=()=>{stack.length=Number(b.dataset.trace)+1;const last=stack.at(-1);explore(last.id,last.kind,last.line,true,last.end,last.where)})
  query.oninput=kind.onchange=()=>{p=0;draw()};draw()
 }
 function snapshotText(raw){
@@ -1665,7 +1667,8 @@ async function explore(id,kind='record',line=1,back=false,end=1,where=''){
    }
    mountSnapshot(lines,row,line,Math.max(+line,+end||0),where)
   }else{
-   openDialog(row.title,kind==='edges'?relationPage(row,d):renderDetail(row,d),'wide')
+   const focus=m.refs[where]?.fact===row.id?m.refs[where]:null
+   openDialog(focus?.context||row.title,kind==='edges'?relationPage(row,d,focus):focus?msContext(row,d,focus):renderDetail(row,d),'wide')
    if(kind==='edges')drawRelations(d,row)
   }
  }catch(err){console.error(err);if(ticket===detailTicket)openDialog('阅读资料','<p>资料暂时无法载入，请检查网络后重试。</p>')}
@@ -1675,8 +1678,8 @@ document.addEventListener('click',e=>{
  if(!btn)return
  const x=btn.dataset
  if(x.pane)pane(x.pane)
- else if(x.record)explore(x.record)
- else if(x.edges)explore(x.edges,'edges')
+ else if(x.record)explore(x.record,'record',1,false,1,x.context||'')
+ else if(x.edges)explore(x.edges,'edges',1,false,1,x.context||'')
  else if(x.snap)explore(x.snap,'snap',+x.line,false,+x.end,x.pos)
  else if(x.keys){stack=[];explore(btn.getAttribute('aria-label'),'proof',x.keys.split(' '))}
  else if(btn.hasAttribute('data-go-back')){stack.pop();const p=stack.at(-1);if(p)explore(p.id,p.kind,p.line,true,p.end,p.where);else modal.close()}
@@ -1786,7 +1789,7 @@ function proof(keys,idx=0){
  const klist=keys.length>2?'<div class="pick">'+keys.map((k,i)=>'<button aria-pressed="'+(i===idx)+'" data-do="proof/'+i+'" data-list="'+keys.join(' ')+'">'+esc((m.refs[k].label?(i+1)+' · '+m.refs[k].label:k))+'</button>').join('')+'</div>':''
  return klist+(keys.length>2?[keys[idx]]:keys).map(k=>{
  const f=m.refs[k]
- return '<div class="proof"><small>'+[f.kind,esc(f.name),esc(showPosition(f.pos))].join(' · ')+'</small><blockquote>'+esc(f.quote)+'</blockquote>'+(f.fact?ext('a1/sources?fact='+f.fact,'查看完整资料')+ext('graph?node='+f.fact,'图谱关系'):ext('a1/performance?series='+(f.series||m.nav.id),'净值口径'))+'</div>'
+ return '<div class="proof"><small>'+[f.kind,esc(f.name),esc(showPosition(f.pos))].join(' · ')+'</small><blockquote>'+esc(f.quote)+'</blockquote>'+(f.fact?msProofRef(k,f):ext('a1/performance?series='+(f.series||m.nav.id),'净值口径'))+'</div>'
 }).join('')
 }
 function pick(t,i){const c=t.parentElement.parentElement;c.innerHTML=proof(t.dataset.list.split(' '),i);all('button',c)[i].focus({preventScroll:true})}
@@ -1799,7 +1802,7 @@ function mast(){
 function reading(){
  const groups=[...new Set(m.a.map(x=>x.g))],lead=m.lead
  main.innerHTML='<div class="layout"><aside><button class="group">概要速读</button>'+groups.map((g,i)=>'<button data-g="'+i+'" data-do="section/'+i+'">'+g+'<span class="cnt">'+pad(m.a.filter(x=>x.g===g).length)+'</span></button>').join('')+readingNav()+'</aside><article><div class="cover"><div class="over">'+(m.company||m.name)+'　·　'+lead.typ+'</div><h1 class="txt">'+lead.title+'</h1><p class="txt">'+lead.body+'</p>'+more(lead)+'</div>'+
- groups.map((g,i)=>'<section class="rg" id="g'+i+'"><h2><span>'+pad(i+1)+'</span>'+g+'</h2><div class="paper">'+m.a.filter(q=>q.g===g).map(o=>'<div class="row"><div class="over txt">'+(o.keys.includes('净值')?'历史净值':o.lab)+'</div><div><h3 class="txt">'+o.title+'</h3>'+(o.body?'<p class="txt">'+o.body+'</p>':'')+(o.keys.includes('净值')?mini(m.nav):'')+more(o)+'</div></div>').join('')+'</div></section>').join('')+'</article></div>'
+ groups.map((g,i)=>'<section class="rg" id="g'+i+'"><h2><span>'+pad(i+1)+'</span>'+g+'</h2>'+(g==='策略脉络'&&m.lineage?msGraphic(false):'')+'<div class="paper">'+m.a.filter(q=>q.g===g).map(o=>'<div class="row"><div class="over txt">'+(o.keys.includes('净值')?'历史净值':o.lab)+'</div><div><h3 class="txt">'+o.title+'</h3>'+(o.body?'<p class="txt">'+o.body+'</p>':'')+(o.keys.includes('净值')?mini(m.nav):'')+msMini(o)+more(o)+'</div></div>').join('')+'</div></section>').join('')+'</article></div>'
  setupWorkspace();window.scrollTo(0,0);syncAside()
 }
 function focusGroup(i){
@@ -1930,6 +1933,7 @@ function pairFigure(c){
  return '<figure class="board paired"><div class="cap"><span class="txt">'+esc(c.caption)+'</span></div><div class="pairs">'+c.paired.map(axis).join('')+'</div></figure>'
 }
 function board(c){
+ if(c.art)return msBoard(c)
  if(c.tab==='产品路线'&&c.items.every(it=>m.refs[it.keys[0]]?.edge==='primary')){
   const bar='<div class="metric-bridge" aria-hidden="true"><svg viewBox="0 0 114 16" preserveAspectRatio="none"><path d="M5 8H108" stroke="#4c9ccc" stroke-width="1.8"/><circle cx="5" cy="8" r="4" fill="#a1dcff"/><path d="m100 2 9 6-9 6" stroke="#9ce7ff" stroke-width="2" fill="none"/></svg></div>'
   const row=(o,i)=>'<div class="cell"><div class="pairline"><p class="txt">'+esc(o.body)+'</p>'+bar+'<h2 class="txt">'+esc(o.title)+'</h2></div>'+cite(o)+'</div>'
@@ -1945,10 +1949,11 @@ function show(dir,old,chartOnly=false){
  main.innerHTML='<nav aria-label="讲解主题" class="tabs"><div class="track"><select aria-label="选择章节" data-do="chapter">'+m.b.map((q,i)=>'<option value="'+i+'" '+(i===num?'selected':'')+'>'+q.tab+'</option>').join('')+'</select>'+m.b.map((x,i)=>'<button data-tab="'+i+'" aria-current="'+(num===i)+'" data-do="chapter/'+i+'">'+x.tab+'</button>').join('')+'</div><span class="step"></span><button class="arrow prev" aria-label="上一节" data-do="prev">↑</button><button class="arrow next" aria-label="下一节" data-do="next">↓</button></nav><div class="stage"><div class="scene '+c.v+(['风控层次','方向信号','现金占用'].includes(c.tab)?' stack':c.tab==='因子筛选'?' counted':'')+'"><div class="copy"><div class="kicker">'+m.name+'　/　'+c.tab+(c.v==='V7'?'　·　'+esc(currentSeries().strategy):'')+'</div><h1 class="txt">'+headline(c.title)+'</h1><p class="txt">'+c.body+'</p><p class="note txt'+(c.interpretation?' scenario-note':'')+'">'+(c.interpretation?'<b>情景分析</b>':'')+c.note+'</p>'+cite(c,'本章依据')+'</div><div class="partmark"><span>'+(c.v==='V7'?esc(currentSeries().strategy):c.tab+' · '+m.name)+'</span>'+cite(c,'本章依据')+'</div>'+board(c)+'</div></div>'
  const stage=$('.stage'),scene=$('.scene'),tab=$('.track [aria-current=true]')
  prepareScene(c,stage,scene)
+ if(c.art)msStage(c,stage,scene)
  $('.track').scrollLeft=tab.offsetLeft-$('.track').offsetLeft-($('.track').clientWidth-tab.offsetWidth)/2
  if(c.v==='V5')choose(1)
  if(c.v==='V7')draw(currentSeries())
- split=scene.offsetHeight>stage.clientHeight+1
+ split=!c.art&&scene.offsetHeight>stage.clientHeight+1
  if(split){part=part?1:0;scene.classList.add('split',part?'second':'first');if(part&&c.v==='V7')draw(currentSeries())}else part=0
 
  if(split)document.querySelector('.tabs').classList.add('two-parts')
@@ -1957,6 +1962,7 @@ function show(dir,old,chartOnly=false){
  $('.step').textContent=split?(part?'下篇':'上篇'):''
  if(!motion()||chartOnly)return
  animateDetails(scene,c)
+ if(c.art)msMotion(scene,c)
  enterBoard(c)
  const opts={duration:400,easing:'cubic-bezier(.2,.65,.2,1)',delay:old?110:0,fill:'backwards'}
  if(old){
@@ -1993,7 +1999,7 @@ function turn(d){
  if(split&&((d>0&&!part)||(d<0&&part)))return go(m.slug,'b',num,1-part)
  if(num+d>=0&&num+d<m.b.length)go(m.slug,'b',num+d,d<0?1:0)
 }
-function route(){const [slug,x,i,s,sample,view]=location.hash.slice(1).split('/');go(slug,x,Number.isInteger(+i)?+i:0,s==='1'?1:0,false,sample,view);if(x==='a'&&i){if(i==='record'||i==='edges')explore(s,i);else if(i==='graph'||i==='catalog'||chapterMap.some(z=>z[0]===i))pane(i)}}
+function route(){const [slug,x,i,s,sample,view]=location.hash.slice(1).split('/');go(slug,x,Number.isInteger(+i)?+i:0,s==='1'?1:0,false,sample,view);if(x==='a'&&i){if(i==='lineage'){focusGroup(0);return}if(i==='record'||i==='edges')explore(s,i);else if(i==='graph'||i==='catalog'||chapterMap.some(z=>z[0]===i))pane(i)}}
 function ignore(e){return mode!=='b'||modal.open||e.ctrlKey||e.metaKey||e.target.closest?.('select,dialog,.plot,.track,.scale,.sample-sw,.metric-sw,input,textarea')}
 window.addEventListener('keydown',e=>{if(ignore(e)||e.repeat)return
  const d=['ArrowDown','ArrowRight','PageDown'].includes(e.key)?1:['ArrowUp','ArrowLeft','PageUp'].includes(e.key)?-1:0
@@ -2045,8 +2051,8 @@ function prepareScene(c,stage,scene){
    const available=track.clientWidth-widths.reduce((a,b)=>a+b,0)-6
    const gap=Math.floor(available/Math.max(1,widths.length-1))
    if(gap<parseFloat(getComputedStyle(track).gap)){
-      if(gap>=9)track.style.gap=gap+'px'
-      else track.classList.add('compact-select')
+      if(gap>=7)track.style.gap=gap+'px';else if(m.lineage)track.style.gap='19px'
+      else if(!m.lineage)track.classList.add('compact-select')
    }
  }
  t.style.setProperty('--fraction', (num+1)*100/m.b.length+'%')
@@ -2069,6 +2075,7 @@ function doAction(e){
  case 'close':return modal.close()
  case 'prev':return turn(-1)
  case 'next':return turn(1)
+ case 'origin':return go(m.slug,'b',+param)
  case 'read':return go(m.slug,'a')
  case 'show':return go(m.slug,'b',0)
  case 'manager':return go(el.value,'a')
@@ -2084,6 +2091,207 @@ function doAction(e){
 }
 document.addEventListener('click',doAction,true)
 document.addEventListener('change',doAction,true)
+
+// 数据和页面分开。图示中横向范围只比较相同口径，时间表按事件先后排列。
+function msProofRef(k,f) {
+ const extra=f.context?' data-context="'+esc(k)+'"':''
+ return '<button class="inline-action" data-record="'+esc(f.fact)+'"'+extra+'>查看完整资料</button><button class="inline-action" data-edges="'+esc(f.fact)+'"'+extra+'>图谱关系</button>'
+}
+function msContext(row,d,ref){
+ const tied=m.lineage.relations.filter(e=>e.from===row.id&&e.ref===Object.keys(m.refs).find(k=>m.refs[k]===ref))
+ const ids=[...new Set(tied.map(e=>e.to))]
+ const parts=(ref.kind==='快照原句')?refLine(ref.source,d,pageBounds(ref.pos)[0],ref.pos):
+    '<div class="cite-row"><small>'+esc(ref.name)+' · '+esc(ref.pos)+'</small></div>'
+ const tags=ids.map(id=>itemButton(id,d.index.get(id).title,'ms-tag')).join('')
+ const passages=m.a.filter(t=>t.keys.some(k=>m.refs[k]===ref))
+ const text=passages.length?passages[0].body:''
+ return '<div class="rel-bar"><span>'+esc(ref.kind)+'</span><button class="inline-action" data-edges="'+esc(row.id)+'" data-context="'+esc(Object.keys(m.refs).find(k=>m.refs[k]===ref))+'">图谱关系</button></div>'+
+ (text?'<p class="fulltext">'+esc(text)+'</p>':'')+
+ '<div class="source-lines"><blockquote>'+esc(ref.quote)+'</blockquote>'+parts+'</div>'+
+ (tags?'<div class="ms-evidence-links"><b>关联策略与产品</b><div>'+tags+'</div></div>':'')
+}
+function msGraphic(depth){
+ const a=m.lineage
+ const tabs=[depth?'全部':'设计全貌',...a.groups.map(x=>x.name)]
+ return '<div class="ms-route" data-deep="'+Number(depth)+'"><div class="ms-tabs" role="group" aria-label="按产品设计查看">'+tabs.map((t,i)=>'<button type="button" data-route="'+(i-1)+'" aria-pressed="'+(i===0)+'">'+t+'</button>').join('')+'</div>'+
+ '<div class="ms-route-result">'+msRouteRows(-1,depth)+'</div></div>'
+}
+function msRouteRows(k,depth){
+ const a=m.lineage
+ if(k===-1&&!depth)return '<div class="ms-between"><span>策略构成与投资目标</span><button class="ms-go" data-do="origin/0">看图解 ↗</button></div>'+msMap(a,false)
+ return a.groups.map((group,gi)=>{
+  if(k!==-1&&k!==gi)return ''
+  const items=a.paths.filter(t=>t.group===gi)
+  const index=m.b.findIndex(c=>c.tab===group.chapter)
+  const start='<div class="ms-between"><span>'+(k<0?'<b>'+esc(group.name)+'</b>':'')+esc(group.intro)+'</span><button class="ms-go" data-do="origin/'+index+'">看图解 <span aria-hidden="true">↗</span></button></div>'
+  return (a.generic&&mode==='b'?'<div class="ms-between">'+esc(group.intro)+'</div>':start)+'<div class="ms-matrix">'+items.map(t=>{
+    const products=t.products.map(p=>'<button class="ms-product" title="'+esc(p.name)+'" data-record="'+esc(p.id)+'">'+esc(p.label)+' <span aria-hidden="true">↗</span></button>').join('')
+    return '<div class="ms-path"><div class="ms-subject"><button data-record="'+esc(t.sid)+'">'+esc(t.label)+'</button><span>'+esc(t.base)+'</span></div><div class="ms-delta"><p>'+esc(t.delta)+'</p><p>'+esc(t.goal)+'</p></div><div class="ms-samples">'+products+
+      (depth||!products?'<button class="ms-to-edges" data-edges="'+esc(t.sid)+'">图谱关系 ↗</button>':'')+'</div>'+more({keys:t.keys})+'</div>'
+   }).join('')+'</div>'+msExtra(a.supplement.filter(t=>t.group===gi))
+ }).join('')
+}
+document.addEventListener('click',e=>{
+ const branchButton=e.target.closest?.('[data-branch]')
+ if(branchButton){
+   const num=Number(branchButton.dataset.branch)
+   openDialog(m.lineage.groups[num].name,'<div class="ms-route ms-drill">'+msRouteRows(num,true)+'</div>','wide')
+   return
+ }
+ const deep=e.target.closest?.('[data-expand]')
+ if(deep){
+    const panel=deep.closest('.ms-route'),sid=deep.dataset.expand
+    const branch=m.lineage.paths.find(q=>q.sid===sid)
+    if(!branch)return
+    panel.querySelector('[data-route="'+branch.group+'"]').click()
+    const el=panel.querySelector('.ms-subject [data-record="'+sid+'"]')
+    const item=el.closest('.ms-path')
+    if(sid!==m.lineage.words[0])item.classList.add('ms-target')
+    if(innerWidth<=760)item.scrollIntoView({block:'center'})
+    else panel.scrollIntoView({block:'start'})
+    el.focus({preventScroll:true})
+    return
+ }
+ const b=e.target.closest?.('[data-route]')
+ if(!b)return
+ const host=b.closest('.ms-route')
+ for(const el of all('.ms-tabs [data-route]',host))el.setAttribute('aria-pressed',String(el.dataset.route===b.dataset.route))
+ const panel=$('.ms-route-result',host)
+ panel.innerHTML=msRouteRows(+b.dataset.route,host.dataset.deep==='1')
+ if(motion())panel.animate([{transform:'translateY(5px)',opacity:.48},{opacity:1}],{duration:255,easing:'ease-out'})
+})
+function msTitle(t,ks,label='依据'){
+ return cite({keys:ks.split(' '),title:t},label)
+}
+function msRange(lo,hi,h,base=null){
+ const x=n=>n*100/h
+ return '<div class="ms-meter" aria-hidden="true"><div class="ms-base"></div><div class="ms-bar" style="left:'+x(lo)+'%;width:'+(x(hi)-x(lo))+'%"></div>'+
+    (base==null?'':'<b class="ms-dot" style="left:'+x(base)+'%"></b>')+'</div>'
+}
+function msScale(ticks){
+ return '<div class="ms-axis" aria-hidden="true">'+ticks.map(v=>'<span>'+v+'</span>').join('')+'</div>'
+}
+function msMini(o){
+ if(!o.feature)return ''
+ const a=m.lineage
+ if(o.feature==='range')return '<div class="ms-mini">'+a.ranges.map(([t,,s,l,h])=>
+    '<div><b>'+t+'</b>'+msRange(l,h,800)+'<strong>约 '+l+' – '+h+' 只</strong></div>').join('')+'</div>'
+ if(o.feature==='years')return '<ol class="ms-mini-years">'+a.timeline[0].events.map(([t,tag,s])=>'<li><b>'+t+'</b><span>'+tag+s+'</span></li>').join('')+'</ol>'
+ return ''
+}
+function msBranch(n,flip=false){
+ let paths=n===2?['M300 1 C300 30 150 6 150 48','M300 1 C300 30 450 6 450 48']:['M300 1 C300 32 100 8 100 48','M300 1 V48','M300 1 C300 32 500 8 500 48']
+ return '<svg class="ms-link'+(flip?' ms-up':'')+'" viewBox="0 0 600 52" preserveAspectRatio="none" aria-hidden="true">'+paths.map((p,j)=>'<path d="'+p+'" pathLength="1" /><circle cx="'+((j+.5)*600/n)+'" cy="48" r="2.7"/>').join('')+'</svg>'
+}
+function msFork(a){
+ const root='<div class="ms-hub"><i aria-hidden="true"></i>共用底层选股模型</div>'
+ return root+msBranch(2)+'<div class="ms-cols ms-two">'+a.ranges.map(([t,k,goal,l,h,ks],i)=>
+    '<section class="ms-piece"><div class="ms-code">'+esc(k)+'</div><h2>'+t+'</h2><p>'+goal+'</p>'+
+    '<div class="ms-amount"><small>约</small> '+l+'<s>–</s>'+h+' <small>只</small></div>'+
+    '<div class="ms-track">'+msRange(l,h,800)+msScale(['0','200','400','600','800'])+'</div>'+
+    '<div class="ms-foot"><span>'+(i?m.lineage.words[1]:m.lineage.words[2])+'</span>'+msTitle(t,ks+(i?m.lineage.words[3]:' 产品分类'))+'</div></section>').join('')+'</div>'
+}
+function msRisk(a){
+ const rows=a.risk
+ return '<div class="ms-exposure">'+rows.slice(1,3).map(([t,p,how,l,base,h,num,ks])=>
+   '<section class="ms-piece"><div class="ms-namepair"><h2>'+t+'</h2><span>'+p+'</span></div><div class="ms-ruler"><b>基础 '+base+'%</b>'+msRange(l,h,120,base)+msScale(['0','20','40','60','80','100','120%'])+'</div>'+
+   '<div class="ms-value"><strong>'+num+'</strong><p>'+how+'</p></div>'+msTitle(t,ks)+'</section>').join('')+
+   '<div class="ms-flanks">'+[rows[0],rows[3]].map(([t,p,how,l,b,h,num,ks])=>'<div class="ms-piece"><b>'+t+' · '+p+'</b><span>'+(l===0?'等量期指对冲，目标敞口接近零':'纪要样本持有 100% 股票，无期指对冲')+'</span>'+msTitle(t,ks)+'</div>').join('')+'</div></div>'
+}
+function msReuse(a){
+ return m.lineage.words[4]+msBranch(3)+'<div class="ms-cols">'+a.reuse.map(([tag,t,s,p,ks])=>
+   '<section class="ms-piece"><div class="ms-code">'+tag+'</div><h2>'+t+'</h2><p>'+s+'</p><div class="ms-foot"><span>'+p+'</span>'+msTitle(t,ks)+'</div></section>').join('')+'</div>'
+}
+function msJoin(a){
+ return '<div class="ms-cols">'+a.join.map(([tag,t,s,ks])=>'<section class="ms-piece"><div class="ms-line"><b class="ms-code">'+tag+'</b>'+msTitle(tag,ks)+'</div><h2>'+t+'</h2><p>'+s+'</p></section>').join('')+'</div>'+
+   msBranch(3,true)+m.lineage.words[5]+msTitle('配置原则',m.lineage.words[6])+'</div>'
+}
+function msDates(a){
+ return '<div class="ms-dates">'+a.timeline.map(({name,events})=>
+   '<section><div class="ms-time-name">'+esc(name)+'</div><div class="ms-events">'+events.map(([t,k,s,ks])=>
+    '<button class="ms-piece" data-keys="'+esc(ks)+'" aria-label="'+esc(t+' '+s)+'的依据"><time>'+t+'</time><span aria-hidden="true"></span><small>'+k+'</small><b>'+s+' <i aria-hidden="true">↗</i></b></button>').join('')+'</div></section>').join('')+'</div>'
+}
+function msBoard(c){
+ if(c.art==='examples')return '<figure class="board ms-board ms-examples" style="--n:'+m.lineage.examples.length+'">'+m.lineage.examples.map(t=>'<div class="ms-piece"><small>'+esc(t.lab)+'</small><button data-record="'+esc(t.id)+'">'+esc(t.title)+' ↗</button><span>'+esc(t.goal)+'</span></div>').join('')+'</figure>' 
+ const fn={ranking:msRanking,map:msMap,fork:msFork,risk:msRisk,reuse:msReuse,join:msJoin,dates:msDates}[c.art]
+ return '<figure class="board ms-board ms-'+c.art+'" aria-label="'+esc(c.tab)+'">'+fn(m.lineage)+'</figure>'
+}
+function msStage(c,stage,scene){
+ stage.classList.add('ms-stage')
+ if(m.lineage.generic)scene.dataset.general=''
+ scene.dataset.art=c.art
+ const copy=$('.copy',scene)
+ const words=$('p.txt',copy)
+ const phrases=c.body.match(/[^。]+。?/g)||[c.body];words.innerHTML=phrases.map(t=>'<span>'+esc(t)+'</span>').join('')
+ const meta=$('.kicker',scene)
+ meta.innerHTML='<span>'+esc(m.name)+'</span><i></i>'+esc(c.tab)
+ const footer=document.createElement('div')
+ footer.className='ms-caption'
+ footer.append($('.note',copy),$('.cite',copy))
+ scene.append(footer)
+ if(m.lineage.generic&&scene.offsetHeight>stage.clientHeight+1)scene.classList.add('snug')
+ if(!m.lineage.generic)$('.track').classList.remove('compact-select')
+}
+function msMotion(scene,c){
+ const ease='cubic-bezier(.18,.78,.22,1)'
+ const enter=(nodes,delay,step=64)=>nodes.forEach((el,i)=>el.animate([{transform:'translateY(11px)',opacity:0},{transform:'none',opacity:1}],{duration:450,delay:delay+i*step,easing:ease,fill:'backwards'}))
+ const blend=c.art==='join'
+ if(c.art==='ranking'){
+  enter(all('.ms-quant',scene),110)
+  enter(all('.ms-limits div',scene),280,85)
+ }
+ if(c.art==='map'){
+  enter(all('.ms-basis',scene),55,120)
+  enter(all('.ms-lane',scene),155,45)
+  all('.ms-wires path',scene).forEach((q,i)=>q.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:360,delay:75+i*54,fill:'backwards',easing:ease}))
+ }
+ enter(all('.ms-hub',scene),115)
+ enter(all('.ms-piece',scene),blend?150:c.art==='dates'?105:265)
+ enter(all('.ms-union',scene),530)
+ all('.ms-link path',scene).forEach(el=>el.animate([{strokeDashoffset:blend?-1:1},{strokeDashoffset:0}],{duration:430,delay:blend?315:160,easing:ease,fill:'backwards'}))
+ all('.ms-link circle',scene).forEach(el=>el.animate([{opacity:0},{opacity:1}],{duration:190,delay:blend?275:435,fill:'backwards'}))
+ all('.ms-bar',scene).forEach((el,i)=>el.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:630,delay:320+105*i,easing:ease,fill:'backwards'}))
+}
+
+
+function msMap(a,stage=true){
+ const jump=(name,j)=>{
+   if(a.generic){
+    const index=a.groups.findIndex(g=>g.name===name)
+    const attr=stage?'data-branch="'+index+'"':'data-route="'+index+'"'
+    return '<button class="ms-jump" '+attr+' title="查看对应策略">'+esc(name)+'<i aria-hidden="true">›</i></button>'
+   }
+   const [key,tab]=a.targets[name],route=a.paths.find(p=>p.sid===m.lineage.words[7]+key)
+   const attr=stage?'data-do="origin/'+m.b.findIndex(c=>c.tab===tab)+'"':'data-expand="'+esc(route.sid)+'"'
+   return '<button class="ms-jump" '+attr+' title="'+esc(stage?'查看'+tab:'查看'+name+'的产品与设计')+'">'+esc(name)+'<i aria-hidden="true">›</i></button>'
+ }
+ const head='<div class="ms-columns"><span>策略起点</span><span>组合怎么变</span><span>策略分支</span><span>投资目标</span><span></span></div>'
+ return '<div class="ms-tree">'+head+a.tree.map(({root,meaning,rows},j)=>{
+   const lines=rows.map((t,i)=>{
+     const y=100*(i+.5)/rows.length
+     return '<path pathLength="1" d="M0 50 C52 50 42 '+y+' 96 '+y+'"/><circle cx="96" cy="'+y+'" r="2.4"/>'
+   }).join('')
+   const wires='<svg class="ms-wires" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">'+lines+'</svg>'
+   return '<div class="ms-cluster"><div class="ms-basis"><b>'+esc(root)+'</b><span>'+esc(meaning)+'</span></div>'+wires+'<div class="ms-lanes">'+rows.map(([change,name,goal,ks])=>
+      '<div class="ms-lane"><span>'+esc(change)+'</span>'+jump(name,j)+'<span>'+esc(goal)+'</span>'+msTitle(name,ks)+'</div>'
+     ).join('')+'</div></div>'
+ }).join('')+'</div>'
+}
+
+
+function msExtra(arr){
+ if(!arr.length)return ''
+ return '<div class="ms-extra"><b>材料中的其他分支与版本</b>'+arr.map(t=>
+   '<div><strong>'+esc(t.label)+'</strong><span>'+esc(t.delta)+'，'+esc(t.goal)+'。</span>'+cite({title:t.label,keys:t.keys})+'</div>').join('')+'</div>'
+}
+function msRanking(a){
+ const {count,title,base,strict,other}=a.ranking
+ const params=strict.limits.map(([n,v,s])=>'<div><span>'+n+'</span><strong>'+v+(s?'<small> '+s+'</small>':'')+'</strong></div>').join('')
+ const first='<div class="ms-quant"><div class="ms-code">'+title+'</div><h2>'+count+' <small>只</small></h2><p>'+base+'</p>'+msTitle('共同排序',m.lineage.words[8])+'</div>'
+ const right='<div class="ms-limit-set"><section class="ms-piece"><div class="ms-line"><h2>'+strict.name+'</h2>'+msTitle(m.lineage.words[9],m.lineage.words[10])+'</div><div class="ms-limits">'+params+'</div></section>'+
+    '<section class="ms-piece"><div class="ms-line"><h2>'+other.name+'</h2>'+msTitle(m.lineage.words[11],m.lineage.words[12])+'</div><p>'+other.body+'</p></section></div>'
+ return first+'<svg class="ms-out" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 50H12C56 50 41 27 97 27"/><path d="M0 50H12C56 50 41 79 97 79"/></svg>'+right
+}
 
 route()
 
