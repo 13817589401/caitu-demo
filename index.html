@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; frame-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>财兔 · 管理人资料库</title>
+<link rel="stylesheet" href="style.css"><script defer src="main.js"></script></head>
+<body>
+<section id="login">
+<svg viewBox="0 0 1600 700" aria-hidden="true" preserveAspectRatio="none"><g id="tide"></g></svg>
+<div class="mast"><strong>财兔</strong></div>
+<main class="gate">
+<div><h1>管理人<span>资料库</span></h1><p>研究资料　·　策略讲解　·　知识图谱</p></div>
+<form id="unlock" autocomplete="off">
+<label for="secret">访问口令</label>
+<div class="field"><input required type="password" id="secret" maxlength="64" spellcheck="false" autocomplete="off" placeholder="请输入访问口令"><button type="button" id="reveal" aria-pressed="false">显示</button></div>
+<button id="enter" type="submit">进入资料库</button><p id="status" role="status" aria-live="polite"></p>
+</form></main></section>
+<main id="shelf" hidden>
+<header><div class="mast"><strong>财兔</strong><button id="lock">锁定资料库</button></div></header>
+<div class="hub">
+<section class="heading"><div><h1>管理人资料库</h1><p id="stats"></p></div>
+<div class="filters"><input type="search" id="find" aria-label="搜索管理人" placeholder="搜索管理人或策略"><select id="filter" aria-label="选择策略"><option value="">全部策略</option></select></div></section>
+<div id="cards"></div><p id="empty" hidden>未找到匹配的管理人</p></div>
+</main><div id="viewer" hidden></div>
+</body></html>
