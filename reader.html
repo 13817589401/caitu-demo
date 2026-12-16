@@ -205,6 +205,49 @@ aside [data-g],#sections button{border-left:0;padding:7px 11px;border-radius:4px
  .scene.V2 .conditions .cell p{min-height:13vh}
 }
 
+.zh .layout>aside{--step:clamp(40px,5.7vh,49px);max-height:none;overflow:visible;gap:0;padding:0;background:transparent;top:calc(var(--bar) + 26px)}
+.zh .layout>aside .wheel-panes{display:flex;flex-direction:column;width:100%;gap:3px}
+.zh .layout>aside .wheel-panes button.read-top{display:flex;align-items:center;justify-content:start;gap:12px;position:relative;padding:12px 14px;color:#61728c;background:transparent;border-radius:13px;border:none;font-weight:520;font-size:16px;margin:0;transition:background .22s,color .2s}
+.zh .layout>aside .wheel-panes .read-top[aria-current=true]{color:#085dce;background:#ebf3ff;font-weight:680}
+.zh .layout>aside .wheel-panes button:hover{color:#095bca;background:#f2f7ff}
+.zh .layout>aside .wheel-icon{width:19px;height:19px;flex-shrink:0}
+.zh .wheel-deck{border-top:1px solid #e1e9f4;margin-top:20px;padding-top:15px;position:relative;display:flex;flex-direction:column;align-items:stretch}
+.zh .wheel-deck[hidden],.zh .wheel-track>[hidden]{display:none!important}
+.zh .wheel-track{overflow:clip;position:relative;width:100%;height:calc(var(--step)*5);touch-action:pan-x;mask-image:linear-gradient(transparent,#000 13%,#000 87%,transparent);background:linear-gradient(0deg,#fff0,#f6faff 49%,#fff0)}
+.zh .layout aside .wheel-up,.zh .layout aside .wheel-down{color:#6084aa;margin:0 auto;display:flex;justify-content:center;align-items:center;width:50px;border:none;border-radius:14px;padding:1px;height:26px}
+.zh .layout aside .wheel-up:disabled,.zh .layout aside .wheel-down:disabled{color:#dbe6f2;cursor:default;background:none}
+.zh .layout>aside .wheel-track>:is(#groups,#sections):not([hidden]){display:flex;position:relative;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:0;width:100%;border:none;transition:transform .39s cubic-bezier(.2,.82,.24,1)}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button{flex:0 0 var(--step);height:var(--step);width:100%;border:none;background:transparent;padding:0 8px 0 16px;display:flex;gap:12px;align-items:center;justify-content:flex-start;line-height:1.35;border-radius:11px;font-size:15px;color:#61748e;white-space:nowrap;transform-origin:15% 50%;font-weight:480;transition:transform .34s,color .3s,background .3s,opacity .3s;overflow:hidden;text-overflow:ellipsis}
+.zh .wheel-track button:before{content:attr(data-no);font:500 12px/1.3 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#778daa}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button[data-near="2"],.zh .layout>aside .wheel-track :is(#groups,#sections) button[data-near="3"]{opacity:.74;transform:scale(.92)}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button[data-near="1"]{opacity:.9;transform:scale(.97)}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button:hover{opacity:1;color:#045dc9}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button[aria-current=true]{color:#0758bb;background:linear-gradient(95deg,#dfedff,#f5f9ff);box-shadow:inset 0 0 0 1px #deebfc;font-size:16px;font-weight:680;opacity:1}
+.zh .wheel-track button[aria-current=true]:before{color:#0865d5;font-weight:700}
+@media(min-width:761px) and (max-height:675px){
+ .zh .layout>aside{--step:38px;top:calc(var(--bar) + 12px)}
+ .zh .layout>aside .wheel-panes button.read-top{padding-block:9px}
+ .zh .wheel-deck{margin-top:12px;padding-top:6px}
+}
+@media(min-width:761px) and (max-height:540px){.zh .wheel-track{height:calc(var(--step)*3)}.zh .layout>aside{max-height:calc(100dvh - var(--bar) - 20px);overflow:auto}}
+@media(min-width:761px) and (max-width:1024px){.zh .layout>aside .wheel-track :is(#groups,#sections) button{gap:8px;padding-left:9px;font-size:14px}.zh .layout>aside .wheel-track :is(#groups,#sections) button[aria-current=true]{font-size:15px}}
+@media(max-width:760px){
+ .zh .layout:not(.with-atlas)>aside,.zh .layout:not(.with-atlas):has(#brief[hidden])>aside{display:block;background:#fffffff5;backdrop-filter:blur(18px);top:calc(var(--bar) + 51px);z-index:3;border-bottom:1px solid #e7edf5;margin:0 -4.35% 12px}
+ .zh .layout>aside .wheel-panes,.zh .layout>aside .wheel-up,.zh .layout>aside .wheel-down,.zh .layout.with-atlas>aside{display:none!important}
+ .zh .reader-switch{background:#fff;padding-bottom:3px}
+ .zh .wheel-deck{margin:0;border:0;padding:0;display:block}
+ .zh .wheel-track{overflow:auto hidden;height:50px;touch-action:pan-x pan-y;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);background:none;scrollbar-width:none}
+ .zh .layout>aside .wheel-track>:is(#groups,#sections):not([hidden]){flex-direction:row;width:max-content;height:100%;align-items:center;gap:6px;padding:0 50vw}
+ .zh .layout>aside .wheel-track :is(#groups,#sections) button,.zh .layout>aside .wheel-track :is(#groups,#sections) button[aria-current=true]{flex:none;width:auto;font-size:14px;height:35px;padding:0 13px;gap:6px;border-radius:20px}
+ .zh .wheel-track button:before{font-size:11px}
+ .zh .rg,.zh #library [data-section]{scroll-margin-top:calc(var(--bar) + 114px)}
+}
+@media(prefers-reduced-motion:reduce){.zh .wheel-track *{transition:none!important}}
+.zh .wheel-track button[data-cover]::before{width:14px;content:"";height:12px;background:radial-gradient(circle,#4c8edc 3px,transparent 3.5px)}
+.zh .wheel-track button[data-cover][aria-current=true]::before{background:radial-gradient(circle,#176cec 3px,transparent 3.5px)}
+.zh .wheel-track:has(>div:not([hidden])>button:only-child){height:var(--step)}
+.zh .wheel-track:has(>div:not([hidden])>button:nth-child(2):last-child){height:calc(3 * var(--step))}
+@media(max-width:760px){.zh .wheel-deck .wheel-track{height:50px!important}}
 </style>
 <style>
 /* Common navigation and reading */
@@ -587,6 +630,49 @@ html{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
 }
 @media(prefers-reduced-motion:reduce){.zh .stage .scale .rail *{transition:none!important}}
 
+.zh .layout>aside{--step:clamp(40px,5.7vh,49px);max-height:none;overflow:visible;gap:0;padding:0;background:transparent;top:calc(var(--bar) + 26px)}
+.zh .layout>aside .wheel-panes{display:flex;flex-direction:column;width:100%;gap:3px}
+.zh .layout>aside .wheel-panes button.read-top{display:flex;align-items:center;justify-content:start;gap:12px;position:relative;padding:12px 14px;color:#61728c;background:transparent;border-radius:13px;border:none;font-weight:520;font-size:16px;margin:0;transition:background .22s,color .2s}
+.zh .layout>aside .wheel-panes .read-top[aria-current=true]{color:#085dce;background:#ebf3ff;font-weight:680}
+.zh .layout>aside .wheel-panes button:hover{color:#095bca;background:#f2f7ff}
+.zh .layout>aside .wheel-icon{width:19px;height:19px;flex-shrink:0}
+.zh .wheel-deck{border-top:1px solid #e1e9f4;margin-top:20px;padding-top:15px;position:relative;display:flex;flex-direction:column;align-items:stretch}
+.zh .wheel-deck[hidden],.zh .wheel-track>[hidden]{display:none!important}
+.zh .wheel-track{overflow:clip;position:relative;width:100%;height:calc(var(--step)*5);touch-action:pan-x;mask-image:linear-gradient(transparent,#000 13%,#000 87%,transparent);background:linear-gradient(0deg,#fff0,#f6faff 49%,#fff0)}
+.zh .layout aside .wheel-up,.zh .layout aside .wheel-down{color:#6084aa;margin:0 auto;display:flex;justify-content:center;align-items:center;width:50px;border:none;border-radius:14px;padding:1px;height:26px}
+.zh .layout aside .wheel-up:disabled,.zh .layout aside .wheel-down:disabled{color:#dbe6f2;cursor:default;background:none}
+.zh .layout>aside .wheel-track>:is(#groups,#sections):not([hidden]){display:flex;position:relative;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:0;width:100%;border:none;transition:transform .39s cubic-bezier(.2,.82,.24,1)}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button{flex:0 0 var(--step);height:var(--step);width:100%;border:none;background:transparent;padding:0 8px 0 16px;display:flex;gap:12px;align-items:center;justify-content:flex-start;line-height:1.35;border-radius:11px;font-size:15px;color:#61748e;white-space:nowrap;transform-origin:15% 50%;font-weight:480;transition:transform .34s,color .3s,background .3s,opacity .3s;overflow:hidden;text-overflow:ellipsis}
+.zh .wheel-track button:before{content:attr(data-no);font:500 12px/1.3 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#778daa}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button[data-near="2"],.zh .layout>aside .wheel-track :is(#groups,#sections) button[data-near="3"]{opacity:.74;transform:scale(.92)}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button[data-near="1"]{opacity:.9;transform:scale(.97)}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button:hover{opacity:1;color:#045dc9}
+.zh .layout>aside .wheel-track :is(#groups,#sections) button[aria-current=true]{color:#0758bb;background:linear-gradient(95deg,#dfedff,#f5f9ff);box-shadow:inset 0 0 0 1px #deebfc;font-size:16px;font-weight:680;opacity:1}
+.zh .wheel-track button[aria-current=true]:before{color:#0865d5;font-weight:700}
+@media(min-width:761px) and (max-height:675px){
+ .zh .layout>aside{--step:38px;top:calc(var(--bar) + 12px)}
+ .zh .layout>aside .wheel-panes button.read-top{padding-block:9px}
+ .zh .wheel-deck{margin-top:12px;padding-top:6px}
+}
+@media(min-width:761px) and (max-height:540px){.zh .wheel-track{height:calc(var(--step)*3)}.zh .layout>aside{max-height:calc(100dvh - var(--bar) - 20px);overflow:auto}}
+@media(min-width:761px) and (max-width:1024px){.zh .layout>aside .wheel-track :is(#groups,#sections) button{gap:8px;padding-left:9px;font-size:14px}.zh .layout>aside .wheel-track :is(#groups,#sections) button[aria-current=true]{font-size:15px}}
+@media(max-width:760px){
+ .zh .layout:not(.with-atlas)>aside,.zh .layout:not(.with-atlas):has(#brief[hidden])>aside{display:block;background:#fffffff5;backdrop-filter:blur(18px);top:calc(var(--bar) + 51px);z-index:3;border-bottom:1px solid #e7edf5;margin:0 -4.35% 12px}
+ .zh .layout>aside .wheel-panes,.zh .layout>aside .wheel-up,.zh .layout>aside .wheel-down,.zh .layout.with-atlas>aside{display:none!important}
+ .zh .reader-switch{background:#fff;padding-bottom:3px}
+ .zh .wheel-deck{margin:0;border:0;padding:0;display:block}
+ .zh .wheel-track{overflow:auto hidden;height:50px;touch-action:pan-x pan-y;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);background:none;scrollbar-width:none}
+ .zh .layout>aside .wheel-track>:is(#groups,#sections):not([hidden]){flex-direction:row;width:max-content;height:100%;align-items:center;gap:6px;padding:0 50vw}
+ .zh .layout>aside .wheel-track :is(#groups,#sections) button,.zh .layout>aside .wheel-track :is(#groups,#sections) button[aria-current=true]{flex:none;width:auto;font-size:14px;height:35px;padding:0 13px;gap:6px;border-radius:20px}
+ .zh .wheel-track button:before{font-size:11px}
+ .zh .rg,.zh #library [data-section]{scroll-margin-top:calc(var(--bar) + 114px)}
+}
+@media(prefers-reduced-motion:reduce){.zh .wheel-track *{transition:none!important}}
+.zh .wheel-track button[data-cover]::before{width:14px;content:"";height:12px;background:radial-gradient(circle,#4c8edc 3px,transparent 3.5px)}
+.zh .wheel-track button[data-cover][aria-current=true]::before{background:radial-gradient(circle,#176cec 3px,transparent 3.5px)}
+.zh .wheel-track:has(>div:not([hidden])>button:only-child){height:var(--step)}
+.zh .wheel-track:has(>div:not([hidden])>button:nth-child(2):last-child){height:calc(3 * var(--step))}
+@media(max-width:760px){.zh .wheel-deck .wheel-track{height:50px!important}}
 </style>
 <body class="zh"><header></header><main></main><dialog><h3><span></span><button aria-label="关闭" data-do="close">×</button></h3><div></div></dialog>
 <script src="reader.js"></script></body></html>

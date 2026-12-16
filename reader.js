@@ -1207,63 +1207,143 @@ function resetPage(){
  stack=[];readTab='overview';modal.className=''
 }
 function readingNav(){
- return '<button class="read-top" data-pane="catalog" aria-expanded="false">完整资料<span>＋</span></button><div id="sections" hidden></div><button class="read-top" data-pane="graph">知识图谱</button>'
+ return '<button class="read-top" data-pane="catalog" aria-expanded="false">完整资料</button><button class="read-top" data-pane="graph">知识图谱</button>'
 }
+const catalogs=new Map()
+let fixedPane=null
+const readIcon=(d)=>'<svg class="wheel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'
 function setupWorkspace(){
  const overview=$('.layout article');overview.id='brief'
  overview.insertAdjacentHTML('afterend','<article id="library" hidden></article>')
- $('aside .group').removeAttribute('onclick')
- $('aside .group').dataset.pane='overview'
- $('aside .group').insertAdjacentHTML('beforeend','<span>−</span>')
- $('aside').setAttribute('aria-label','阅读目录')
+ const rail=$('.layout>aside')
+ rail.setAttribute('aria-label','阅读目录')
+ const summary=$('.group',rail)
+ summary.removeAttribute('onclick');summary.dataset.pane='overview';summary.classList.add('read-top')
+ const icons=['M5 3h14v18H5zM8 8h8M8 12h8M8 16h5','M3 5h7l2 3h9v12H3z M3 11h18','M15 5a3 3 0 1 1 6 0 3 3 0 1 1-6 0M3 12a3 3 0 1 1 6 0 3 3 0 1 1-6 0m12 7a3 3 0 1 1 6 0 3 3 0 1 1-6 0M9 11l6-5M9 13l6 5']
+ const parent=document.createElement('div');parent.className='wheel-panes'
+ all('.read-top',rail).forEach((b,i)=>{b.insertAdjacentHTML('afterbegin',readIcon(icons[i]));parent.append(b)})
+ rail.prepend(parent)
+ const deck=document.createElement('div');deck.className='wheel-deck'
+ deck.innerHTML='<button type="button" class="wheel-up" aria-label="上一节">'+readIcon('M6 15l6-6 6 6')+'</button><div class="wheel-track"><div id="groups"><button data-cover="true">管理人概况</button></div><div id="sections" hidden></div></div><button class="wheel-down" aria-label="下一节">'+readIcon('M6 9l6 6 6-6')+'</button>'
+ rail.append(deck)
+ all('[data-g]',rail).forEach(b=>{b.querySelector('.cnt')?.remove();$('#groups',rail).append(b)})
+ $('[data-cover]',rail).onclick=()=>{focusedGroup=null;window.scrollTo({top:0,behavior:'instant'});rangeState(0)}
  $('.layout').insertAdjacentHTML('beforebegin','<div class="reader-switch"><button data-pane="overview">概要速读</button><button data-pane="catalog">完整资料</button><button data-pane="graph">知识图谱</button></div>')
+ const track=$('.wheel-track',deck)
+ const buttons=()=>all('#groups:not([hidden]) button,#sections:not([hidden]) button',deck)
+ const step=(delta,focus=false)=>{
+   const group=buttons(),i=group.findIndex(x=>x.getAttribute('aria-current')==='true')
+   if(!group[i+delta])return false
+   group[i+delta].click()
+   if(focus)group[i+delta].focus({preventScroll:true})
+   return true
+ }
+ $('.wheel-up',deck).onclick=()=>step(-1)
+ $('.wheel-down',deck).onclick=()=>step(1)
+ deck.onkeydown=e=>{
+   const active=buttons()
+   if(['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Home','End'].includes(e.key)){
+    e.preventDefault()
+    if(e.key==='Home'||e.key==='End'){const target=active[e.key==='Home'?0:active.length-1];target?.click();target?.focus({preventScroll:true})}
+    else step(['ArrowUp','ArrowLeft'].includes(e.key)?-1:1,true)
+   }
+ }
+ let total=0,until=0,last=0
+ deck.addEventListener('wheel',e=>{
+   if(e.ctrlKey||innerWidth<=760||!e.deltaY)return
+   const now=performance.now()
+   if(now-last>170)total=0
+   last=now
+   if(now<until){e.preventDefault();return}
+   total+=e.deltaY*(e.deltaMode===1?24:1)
+   if(Math.abs(total)<28){e.preventDefault();return}
+   if(step(Math.sign(total))){e.preventDefault();until=now+290}
+   total=0
+ },{passive:false})
+ let sx=0,sy=0
+ track.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true})
+ track.addEventListener('touchend',e=>{
+   if(innerWidth<=760||!e.changedTouches.length)return
+   const dy=sy-e.changedTouches[0].clientY
+   if(Math.abs(dy)>22&&Math.abs(dy)>Math.abs(sx-e.changedTouches[0].clientX))step(Math.sign(dy))
+ },{passive:true})
+ fixedPane=null
  rangeState(0)
 }
-const catalogs=new Map()
 function rangeState(i){
+ const rail=$('.layout>aside')
+ if(!rail)return
  const summary=readTab==='overview',graph=readTab==='graph',catalog=!summary&&!graph
- let target
- all('[data-pane]').forEach(x=>{
-  const k=x.dataset.pane,active=k==='overview'?summary:k==='graph'?graph:k==='catalog'?catalog:k===readTab
+ for(const x of all('.wheel-panes button,.reader-switch button')){
+  const k=x.dataset.pane,active=k==='overview'?summary:k==='graph'?graph:catalog
   x.setAttribute('aria-current',String(active))
-  if(k==='overview'||k==='catalog'){x.setAttribute('aria-expanded',active);if(x.querySelector('span'))x.querySelector('span').textContent=active?'−':'＋'}
-  if(active&&x.closest('#sections'))target=x
- })
- all('aside [data-g]').forEach(x=>{x.hidden=!summary;let active=summary&&+x.dataset.g===i-1;x.setAttribute('aria-current',active);if(active)target=x})
- const rail=$('aside')
- if(target&&rail){const a=rail.getBoundingClientRect(),t=target.getBoundingClientRect()
- if(t.top<a.top||t.bottom>a.bottom)rail.scrollTop+=t.top-a.top-rail.clientHeight*.4
- if(t.left<a.left||t.right>a.right)rail.scrollLeft+=t.left-a.left-20}
+  if(k!=='graph')x.setAttribute('aria-expanded',String(active))
+ }
+ const deck=$('.wheel-deck',rail),track=$('.wheel-track',rail)
+ deck.hidden=graph;$('#groups',rail).hidden=!summary;$('#sections',rail).hidden=!catalog
+ for(const button of all('.wheel-track>[hidden] button[aria-current=true]',rail))button.setAttribute('aria-current','false')
+ if(graph){rail._selected=null;rail._stamp='';return}
+ const outer=$(summary?'#groups':'#sections',rail)
+ const list=all('button',outer)
+ if(!list.length)return
+ const selected=summary?Math.min(Math.max(0,i),list.length-1):Math.max(0,list.findIndex(x=>x.dataset.pane===readTab))
+ const mobile=innerWidth<=760,active=list[selected]
+ const stamp=[summary,selected,innerWidth,innerHeight,list.length].join('|')
+ if(rail._stamp===stamp&&rail._selected===active)return
+ const first=rail._selected?.parentNode!==outer||!rail._selected?.isConnected
+ rail._stamp=stamp;rail._selected=active
+ for(const [j,x]of list.entries()){
+  const gap=Math.abs(j-selected)
+  x.dataset.near=String(Math.min(3,gap));x.dataset.no=summary&&j===0?'·':String(j+(summary?0:1)).padStart(2,'0')
+  x.setAttribute('aria-current',String(j===selected))
+  x.tabIndex=gap?-1:0
+ }
+ $('.wheel-up',deck).disabled=selected===0
+ $('.wheel-down',deck).disabled=selected===list.length-1
+ if(!mobile){
+   const y=(track.clientHeight-active.offsetHeight)/2-active.offsetTop
+   if(first)outer.style.transition='none'
+   outer.style.transform='translate3d(0,'+y+'px,0)'
+   if(first){void outer.offsetWidth;outer.style.transition=''}
+   track.scrollLeft=0;track.scrollTop=0
+ }else{
+   outer.style.transform='none'
+   track.scrollTo({left:active.offsetLeft-(track.clientWidth-active.offsetWidth)/2,behavior:!first&&motion()?'smooth':'instant'})
+ }
 }
 function focusSection(id){
- const el=$('[data-section="'+id+'"]')
+ const el=$('[data-section="'+id+'"]')||$('[data-section]')
  if(!el)return
- readTab=id;el.scrollIntoView({block:'start'});rangeState(0)
+ readTab=el.dataset.section
+ el.scrollIntoView({block:'start',behavior:'instant'})
+ fixedPane=[readTab,scrollY];rangeState(0)
 }
 function scrollSpy(){
- if(mode!=='a'||readTab==='graph')return
+ if(mode!=='a'||readTab==='graph'||!$('.wheel-track'))return
  const summary=readTab==='overview',areas=all(summary?'.rg':'[data-section]')
  if(!areas.length)return
  if(summary&&focusedGroup&&Math.abs(scrollY-focusedGroup[1])<1){rangeState(focusedGroup[0]+1);return}
- focusedGroup=null
- const edge=innerWidth<=760?174:$('header').offsetHeight+42
+ if(!summary&&fixedPane&&Math.abs(scrollY-fixedPane[1])<1){readTab=fixedPane[0];rangeState(0);return}
+ focusedGroup=null;fixedPane=null
+ const edge=Math.max($('header').offsetHeight+42,innerWidth<=760?$('.layout>aside').getBoundingClientRect().bottom+25:0)
  const end=scrollY>0&&scrollY+innerHeight>=document.documentElement.scrollHeight-2
  const i=end?areas.length-1:areas.filter(x=>x.getBoundingClientRect().top<=edge).length-1
  if(!summary)readTab=areas[Math.max(i,0)].dataset.section
  rangeState(i+1)
 }
+
 async function pane(id){
  if(mode!=='a')return
  const library=$('#library'),brief=$('#brief')
  if(!brief)return
  const isBrief=id==='overview',isGraph=id==='graph',catalog=!isBrief&&!isGraph
- if(readTab==='overview'&&isBrief){window.scrollTo(0,0);return}
+ if(readTab==='overview'&&isBrief){focusedGroup=null;window.scrollTo(0,0);rangeState(0);return}
  if(catalog&&library.querySelector('[data-section]')&&!library.hidden){focusSection(id==='catalog'?'profile':id);return}
  const ticket=++readingTicket
  if(readTab==='overview')brief.dataset.scroll=scrollY
  else if(readTab!=='graph')library.dataset.scroll=scrollY
  stopAtlas?.();stopAtlas=null
- readTab=id
+ fixedPane=null;focusedGroup=null;readTab=id
  brief.hidden=!isBrief;library.hidden=isBrief
  $('#sections').hidden=!catalog
  rangeState(0);$('.layout').classList.toggle('with-atlas',isGraph)
@@ -1728,6 +1808,7 @@ function focusGroup(i){
  focusedGroup=[i,scrollY];rangeState(i+1)
 }
 function syncAside(){if(mode==='a'&&!modal.open)scrollSpy()}
+window.addEventListener('resize',syncAside)
 window.addEventListener('scroll',syncAside,{passive:true})
 function coords(n,W,H,l,r,t,b){
  const pts=n.points,ts=pts.map(p=>Date.parse(p[0])),vs=pts.map(p=>p[1]),hi=Math.max(...vs),lo=Math.min(...vs)
