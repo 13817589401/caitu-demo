@@ -215,7 +215,7 @@ let focusedGroup=null,m,mode,num,part,split=false,until=0,timer=0,swipe=0,touche
   'use strict';
   const groups=[
     {label:'机构与团队',hex:'#9cd6ff',children:[['管理人主体',['manager']],['团队人物资料',['person']]]},
-    {label:'策略体系',hex:'#80aaff',children:[['台账策略记录',['strategy']]]},
+    {label:'策略体系',hex:'#80aaff',children:[['研究方法',['editorial']],['材料专题',['tag']],['台账策略记录',['strategy']]]},
     {label:'产品与份额',hex:'#48e1df',children:[['基金及产品对象',['product']],['产品份额',['share']],['产品关系',['relationship']]]},
     {label:'合同与条款',hex:'#f3c886',children:[['合同版本',['contract']],['条款字段与原句',['assertion']]]},
     {label:'来源与证据',hex:'#bcb6ff',children:[['来源文件',['source']],['台账事实',['fact']],['材料问答',['qa']],
@@ -1117,7 +1117,7 @@ function packet(name){
 const chapterMap=[
  ['profile','主体与公司','公司主体',[['facts','主体事实']]],
  ['team','团队与投研','团队投研',[['people','团队成员'],['facts','投研事实']]],
- ['strategies','策略体系','策略机制',[['strategies','策略与分支'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
+ ['strategies','策略体系','策略机制',[['methods','研究方法'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
  ['products','产品与份额','产品身份',[['products','产品与份额'],['facts','身份事实'],['relationships','产品关系']]],
  ['terms','条款与运作','条款运作',[['assertions','台账条款'],['contracts','合同版本'],['facts','运作事实']]],
  ['performance','业绩与观察','业绩观察',[['series','历史净值'],['observations','期间观察'],['facts','业绩事实']]],
@@ -1166,7 +1166,7 @@ function prepare(d){
    try{const p=JSON.parse(obj.body);obj.body=[p.test_result,p.description,p.summary,p.conclusion,p.text].find(s=>typeof s==='string'&&/[\u4e00-\u9fff]/.test(s))||''}catch{}
   }
   if(!obj.kind)obj.kind=kind
-  obj.category=display
+  obj.category=obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display
   if(obj.date&&typeof obj.date==='object')obj.date=[obj.date.from,obj.date.to].filter(x=>typeof x==='string'&&x).join(' 至 ')
   if(obj.date&&/^(unknown|unclear|undated|unspecified|n\/a|null|none|missing|待核)$/i.test(String(obj.date)))obj.date=''
   const pretty=human(obj.title||obj.name||n[2],'')
@@ -1506,12 +1506,16 @@ function renderDetail(r,d){
  const context=rowText(r,d)
  const body=humanBody(r,d)
  const base='<div class="rel-bar"><span>'+esc([r.category,context].filter(Boolean).join(' · '))+'</span>'+(d.edges.has(r.id)?inlineLink('graph?node='+r.id,'图谱关系'):'')+'</div>'
+ if(r.kind==='method')return research42(r,d,base)
+ if(r.kind==='facet')return facet42(r,d,base)
  if(r.kind==='nav'){
   const pp=r.points
   return base+'<p>'+esc(sampleLine(r))+'</p><p>'+esc(r.source.name)+' · '+esc(r.source.coverage)+' · 复权净值 · '+pp.length+' 个观测点</p><div class="anchor-values">'+[['起点',0],['回撤峰值',r.peak],['回撤谷值',r.trough],['期末',pp.length-1]].map(([t,i])=>'<div><b>'+t+'</b> '+pp[i][0]+'　'+pp[i][1].toFixed(4)+'</div>').join('')+'</div>'+itemButton(r.productId,d.index.get(r.productId)?.title||'产品与份额','text-action')
  }
  let html=base+(body?'<p class="fulltext">'+esc(body)+'</p>':'')+presentFields(r,d)
  const ties=(label,arr)=>!arr.length?'':'<div class="cross-link"><b>'+label+'</b>'+arr.slice(0,4).map(x=>itemButton(x.id,x.title,'text-action')).join('')+(arr.length>4?fold('其他'+label,arr.slice(4)):'')+'</div>'
+ if(r.unresolved)html+='<p>所属产品或份额待核对。</p>'
+ if(r.kind==='strategy'||isProduct)html+=cross42(r,d)
  if(r.kind==='strategy')html+=ties('对应产品与份额',[...(d.holdings.get(r.id)||[])])
  const owner=d.index.get(r.ownerId)
  if(owner&&owner!==r&&['fact','assertion'].includes(r.kind)&&['strategy','product','share'].includes(owner.kind))html+=ties(owner.kind==='strategy'?'所属策略':'适用对象',[owner])
@@ -1728,7 +1732,7 @@ function switchChart(i,kind){
  if(mode!=='b'||m.b[num].v!=='V7'||!choices()[i])return
  const changed=selectedNav!==i
  const focused=document.activeElement?.dataset.control
- selectedNav=i;plotKind=kind
+ selectedNav=i;plotKind=kind==='period'&&windows42(choices()[i]).length<3?'value':kind
  show(0,null,true)
  if(focused)all('[data-control]').find(t=>t.dataset.control===focused)?.focus({preventScroll:true})
  if(motion()){
@@ -1737,10 +1741,10 @@ function switchChart(i,kind){
   $('.chart h2')?.animate([{opacity:.3,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:260})
   $('.stats')?.animate([{opacity:.2},{opacity:1}],{duration:340})
  }
- history.replaceState(null,'','#'+m.slug+'/b/'+num+'/'+part+(selectedNav||plotKind==='dip'?'/'+selectedNav+'/'+plotKind:''))
+ history.replaceState(null,'','#'+m.slug+'/b/'+num+'/'+part+(selectedNav||plotKind!=='value'?'/'+selectedNav+'/'+plotKind:''))
 }
 function plotTabs(){
- return '<div class="plot-line"><div class="metric-sw" role="group" aria-label="曲线口径">'+['value','dip'].map((key,i)=>'<button aria-pressed="'+(key===plotKind)+'" data-control="'+key+'" data-do="plot/'+key+'">'+(i?'回撤':'复权净值')+'</button>').join('')+'</div><output></output></div>'
+ return '<div class="plot-line"><div class="metric-sw" role="group" aria-label="曲线口径">'+(windows42(currentSeries()).length>=3?['value','dip','period']:['value','dip']).map((key,i)=>'<button aria-pressed="'+(key===plotKind)+'" data-control="'+key+'" data-do="plot/'+key+'">'+(['复权净值','回撤','分段变化'][i])+'</button>').join('')+'</div><output></output></div>'
 }
 
 function reboundSummary(s){
@@ -1859,10 +1863,11 @@ function chart(n,c){
  const a=n.points,f=a[n.peak],t=a[n.trough]
  return '<div class="chart"><div class="series-heading"><div class="chart-controls"><h2 class="txt">'+esc(n.name).replace(/(\d+号(?:[A-Z]类份额)?)/g,'<span style="white-space:nowrap">$1</span>')+'</h2><div class="sub">'+a[0][0]+' 至 '+a.at(-1)[0]+' · '+esc(n.source.name)+' · '+esc(n.source.coverage)+' · '+a.length+' 个观测点</div></div>'+chartControls()+'</div>'+
  '<div class="performance"><div class="stats"><div>区间收益<strong>'+pct(n.return)+'</strong></div><div>最大回撤<strong>'+pct(n.drawdown)+'</strong></div></div>'+
- '<div class="drawing">'+plotTabs()+'<svg class="plot" tabindex="0" role="slider" aria-label="'+(plotKind==='value'?'历史净值观测点':'历史回撤观测点')+'" aria-valuemin="1" aria-valuemax="'+a.length+'"></svg>'+
- '<div class="peak"><span>峰值净值　'+f[0]+'　'+f[1].toFixed(4)+'</span><span>谷值净值　'+t[0]+'　'+t[1].toFixed(4)+'</span></div></div></div></div>'
+ (plotKind==='period'?quarter42(n):'<div class="drawing">'+plotTabs()+'<svg class="plot" tabindex="0" role="slider" aria-label="'+(plotKind==='value'?'历史净值观测点':'历史回撤观测点')+'" aria-valuemin="1" aria-valuemax="'+a.length+'"></svg>'+
+ '<div class="peak"><span>峰值净值　'+f[0]+'　'+f[1].toFixed(4)+'</span><span>谷值净值　'+t[0]+'　'+t[1].toFixed(4)+'</span></div></div>')+'</div></div>'
 }
 function draw(original){
+ if(plotKind==='period')return
  const n=graphPoints(original),dd=plotKind==='dip'
  const g=$('.scene:not(.ghost) .plot'),a=n.points
  if(!g||g.clientWidth<2)return
@@ -1985,14 +1990,14 @@ function go(slug,next='a',idx=0,sub=0,animate=true,sample=null,view=null){
  if(animate&&b&&motion()&&m===q&&mode==='b'&&$('.scene')){const el=$('.scene'),r=el.getBoundingClientRect();old={node:el.cloneNode(true),x:r.left,y:r.top,w:r.width}}
  if(modal.open)modal.close()
  if(q!==m||!b||cur!==num){selectedNav=0;plotKind='value'}
- if(b&&q.b[cur].v==='V7'&&sample!=null){selectedNav=Number.isInteger(+sample)&&choices(q)[+sample]?+sample:0;plotKind=view==='dip'?'dip':'value'}
+ if(b&&q.b[cur].v==='V7'&&sample!=null){selectedNav=Number.isInteger(+sample)&&choices(q)[+sample]?+sample:0;plotKind=view==='period'&&windows42(currentSeries()).length>=3?'period':view==='dip'?'dip':'value'}
  const same=mode===(b?'b':'a')&&m===q
  m=q;mode=b?'b':'a';num=cur;part=+sub||0
  document.body.classList.toggle('show',!!b)
  if(!same||head.dataset.narrow!==String(innerWidth<=760)){mast();head.dataset.narrow=String(innerWidth<=760)}
  if(b)show(dir,old);else reading()
  document.title=m.name+' · '+(b?m.b[num].tab:'概要速读')+' · 财兔'
- history.replaceState(null,'','#'+m.slug+'/'+mode+(b?'/'+num+'/'+part+(selectedNav||plotKind==='dip'?'/'+selectedNav+'/'+plotKind:''):''))
+ history.replaceState(null,'','#'+m.slug+'/'+mode+(b?'/'+num+'/'+part+(selectedNav||plotKind!=='value'?'/'+selectedNav+'/'+plotKind:''):''))
 }
 function turn(d){
  if(mode!=='b'||modal.open)return
@@ -2048,11 +2053,16 @@ function prepareScene(c,stage,scene){
  const track=t.querySelector('.track')
  if(innerWidth>760){
    const widths=[...track.querySelectorAll('button')].map(x=>x.getBoundingClientRect().width)
-   const available=track.clientWidth-widths.reduce((a,b)=>a+b,0)-6
+   const available=track.clientWidth-widths.reduce((a,b)=>a+b,0)-24
    const gap=Math.floor(available/Math.max(1,widths.length-1))
    if(gap<parseFloat(getComputedStyle(track).gap)){
-      if(gap>=7)track.style.gap=gap+'px';else if(m.lineage)track.style.gap='19px'
-      else if(!m.lineage)track.classList.add('compact-select')
+      if(gap>=7)track.style.gap=gap+'px'
+      else {
+        for(const el of track.querySelectorAll('button'))el.style.fontSize='13px'
+        const remaining=track.clientWidth-[...track.querySelectorAll('button')].reduce((w,el)=>w+el.getBoundingClientRect().width,0)-16
+        if(remaining>=6*(widths.length-1))track.style.gap=Math.floor(remaining/Math.max(1,widths.length-1))+'px'
+        else track.classList.add('compact-select')
+      }
    }
  }
  t.style.setProperty('--fraction', (num+1)*100/m.b.length+'%')
@@ -2172,6 +2182,7 @@ function msScale(ticks){
  return '<div class="ms-axis" aria-hidden="true">'+ticks.map(v=>'<span>'+v+'</span>').join('')+'</div>'
 }
 function msMini(o){
+ if(['matrix42','lens42'].includes(o.feature))return sampleGrid42(o)
  if(!o.feature)return ''
  const a=m.lineage
  if(o.feature==='range')return '<div class="ms-mini">'+a.ranges.map(([t,,s,l,h])=>
@@ -2212,6 +2223,7 @@ function msDates(a){
     '<button class="ms-piece" data-keys="'+esc(ks)+'" aria-label="'+esc(t+' '+s)+'的依据"><time>'+t+'</time><span aria-hidden="true"></span><small>'+k+'</small><b>'+s+' <i aria-hidden="true">↗</i></b></button>').join('')+'</div></section>').join('')+'</div>'
 }
 function msBoard(c){
+ if(['matrix42','lens42'].includes(c.art))return lensBoard42(c)
  if(c.art==='examples')return '<figure class="board ms-board ms-examples" style="--n:'+m.lineage.examples.length+'">'+m.lineage.examples.map(t=>'<div class="ms-piece"><small>'+esc(t.lab)+'</small><button data-record="'+esc(t.id)+'">'+esc(t.title)+' ↗</button><span>'+esc(t.goal)+'</span></div>').join('')+'</figure>' 
  const fn={ranking:msRanking,map:msMap,fork:msFork,risk:msRisk,reuse:msReuse,join:msJoin,dates:msDates}[c.art]
  return '<figure class="board ms-board ms-'+c.art+'" aria-label="'+esc(c.tab)+'">'+fn(m.lineage)+'</figure>'
@@ -2231,11 +2243,16 @@ function msStage(c,stage,scene){
  scene.append(footer)
  if(c.art==='map')modelStage(footer,scene)
  if(m.lineage.generic&&scene.offsetHeight>stage.clientHeight+1)scene.classList.add('snug')
- if(!m.lineage.generic)$('.track').classList.remove('compact-select')
+
 }
 function msMotion(scene,c){
  const ease='cubic-bezier(.18,.78,.22,1)'
  const enter=(nodes,delay,step=64)=>nodes.forEach((el,i)=>el.animate([{transform:'translateY(11px)',opacity:0},{transform:'none',opacity:1}],{duration:450,delay:delay+i*step,easing:ease,fill:'backwards'}))
+ if(['matrix42','lens42'].includes(c.art)){
+  enter(all('.plate42',scene),65,88)
+  all('.intro42 i',scene).forEach((el,i)=>el.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:480,delay:130+i*80,easing:ease,fill:'backwards'}))
+  enter(all('.desc42',scene),210,120)
+ }
  const blend=c.art==='join'
  if(c.art==='ranking'){
   enter(all('.ms-quant',scene),110)
@@ -2327,6 +2344,71 @@ document.addEventListener('click',e=>{
  if(!hit||!m.model?.roots.some(r=>r.c===hit.dataset.method))return
  modelDrawer(hit.dataset.method)
 })
+function sampleGrid42(o){
+ if(o.feature==='lens42')return '<div class="read-lens42">'+o.items.map(q=>'<div><small>'+esc(q.lab)+'</small><b>'+esc(q.title)+'</b><p>'+esc(q.body)+'</p></div>').join('')+'</div>'
+ return '<div class="read-map42">'+o.records.map(t=>'<div>'+itemButton(t.sid,t.line+' ↗','link42')+itemButton(t.pid,t.name+' ↗','link42')+'</div>').join('')+'</div>'
+}
+function lensBoard42(c){
+ const matrix=c.art==='matrix42', list=matrix?c.records:c.items
+ const lines=list.map((q,i)=>{
+  const label=matrix?(q.tags.join(' · ')||'产品策略'):q.lab
+  return '<div class="plate42"><div class="intro42"><span>'+esc(label)+'</span><i></i></div>'+
+  (matrix?itemButton(q.sid,q.line+' ↗','title42'):'<strong class="title42">'+esc(q.title)+'</strong>')+
+  (matrix?itemButton(q.pid,q.name+' ↗','desc42'):'<span class="desc42">'+esc(q.body)+'</span>')+
+  '</div>'
+ }).join('')
+ return '<figure class="board ms-board lens42" style="--cells:'+list.length+'"><figcaption>'+esc(c.caption)+'</figcaption><div class="plates42">'+lines+'</div></figure>'
+}
+function research42(r,d,base){
+ const row=(id,label)=>d.index.has(id)?itemButton(id,label||d.index.get(id).title,'text-action'):''
+ return base+'<div class="study42"><small>研究归类</small><div>'+row(r.sid,r.body)+'</div><small>对应策略</small><div>'+r.lines.map(id=>row(id)).join('')+'</div><small>归类依据</small><div>'+row(r.proof,'查看完整资料 ↗')+'</div></div>'
+}
+function cross42(r,d){
+ const sid=r.kind==='strategy'?r.id:r.props?.primary_strategy_line_id
+ const methods=d.methods.filter(t=>t.lines.includes(sid))
+ if(!sid||!d.index.has(sid))return ''
+ const related=methods.map(t=>itemButton(t.id,t.title+' ↗','link42')).join('')
+ return '<div class="cross42">'+(related?'<div><small>研究归类</small><div>'+related+'</div></div>':'')+(sid===r.id?'':'<div><small>登记策略</small>'+itemButton(sid,d.index.get(sid).title+' ↗','link42')+'</div>')+'</div>'
+}
+// 季末前十个自然日内最后一次观测。要求相邻两季均有观测，缺季处中断。
+function windows42(s){
+ if(!s)return []
+ let rows=[],a=new Map()
+ for(const point of s.points){
+  const [y,j,day]=point[0].split('-').map(Number)
+  if(j%3||new Date(Date.UTC(y,j,0)).getUTCDate()-day>9)continue
+  a.set(4*y+j/3-1,point)
+ }
+ for(const [k,q]of a){
+  const p=a.get(k-1)
+  if(!p||p[1]<=0||q[1]<=0){rows=[];continue}
+  rows.push({p,q,x:q[1]/p[1]-1,lab:String(Math.floor(k/4)).slice(-2)+'Q'+(k%4+1)})
+ }
+ return rows.slice(-6)
+}
+function quarter42(s){
+ const rows=windows42(s),scale=Math.max(0.00001,...rows.map(q=>Math.abs(q.x)))
+ return '<div class="drawing">'+plotTabs()+'<div class="period42" role="group" aria-label="季末附近相邻观测值的区间变化">'+rows.map((r,i)=>{
+  const v=r.x,label=r.p[0]+' 至 '+r.q[0]+'　'+pct(v)
+  return '<button class="piece42" data-obs42="'+i+'" aria-label="'+label+'" aria-pressed="'+(i===rows.length-1)+'"><span>'+pct(v)+'</span><i><b class="'+(v>=0?'up':'down')+'" style="--height:'+Math.max(.18,Math.abs(v)/scale*48)+'%;--delay:'+i*42+'ms"></b></i><em>'+r.lab+'</em></button>'
+ }).join('')+'</div><div class="dates42"><span>季末附近观测</span><b>'+obsText42(rows.at(-1))+'</b></div></div>'
+}
+function obsText42(r){return r.p[0]+'　'+r.p[1].toFixed(4)+'  →  '+r.q[0]+'　'+r.q[1].toFixed(4)}
+function point42(e){
+ const el=e.target.closest?.('[data-obs42]')
+ if(!el||!el.closest('.scene:not(.ghost)'))return
+ const row=windows42(currentSeries())[+el.dataset.obs42]
+ if(!row)return
+ all('.piece42',el.parentElement).forEach(b=>b.setAttribute('aria-pressed',b===el))
+ $('.dates42 b',el.closest('.drawing')).textContent=obsText42(row)
+}
+for(const evt of ['focusin','pointerover','click'])document.addEventListener(evt,point42)
+function facet42(r,d,base){
+ const part=t=>'<div class="facet42"><b>'+esc(t.title)+'</b><p>'+esc(t.text)+'</p>'+itemButton(t.fact,'查看完整资料 ↗','link42')+'</div>'
+ const a=r.records
+ return base+a.slice(0,4).map(part).join('')+(a.length>4?'<details class="rel-fold"><summary>更多摘录 · '+(a.length-4)+'</summary>'+a.slice(4).map(part).join('')+'</details>':'')
+}
+
 route()
 
 }
