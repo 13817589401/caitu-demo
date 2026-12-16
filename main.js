@@ -67,19 +67,21 @@ function gallery(){
  const opts=new Set()
  const cards=document.createDocumentFragment()
  for(const m of window.portal.profiles){
-  opts.add(m.t)
+  for(const v of m.coreTypes)opts.add(v)
   const tile=el('article'),row=el('div'),foot=el('footer')
-  row.append(el('h2',m.name),el('small',m.t))
+  row.append(el('h2',m.name),el('small',m.model.title))
   const open=el('button','阅读资料'),show=el('button','展示讲解 ↗')
   open.onclick=()=>openProfile(m.slug,'a');show.onclick=()=>openProfile(m.slug,'b/0/0')
-  foot.append(open,show);tile.append(row,el('p',m.lead.title),foot)
+  foot.append(open,show);tile.append(row,el('p',m.model.what),foot)
   tile.dataset.type=m.t
+  tile.dataset.models=m.coreTypes.join('|')
+  tile.dataset.joint=m.model.routes.flatMap(r=>m.model.roots.filter(k=>r.code===k.c||r.extra===k.c).flatMap(k=>[r.name,...(r.mode==='双'?['杠杆']:r.mode==='中'?['对冲']:[])].map(t=>k.name+':'+t))).join('|')
   tile.dataset.topics=m.discover.join('|')
-  tile.dataset.match=[m.name,m.company,m.t,m.lead.title,...m.discover,...m.b.map(c=>c.tab)].join(' ').toLowerCase()
+  tile.dataset.match=[m.name,m.company,m.t,m.lead.title,m.model.what,m.model.how,...m.discover,...m.b.map(c=>c.tab)].join(' ').toLowerCase()
   cards.append(tile)
  }
  for(const t of opts)$('filter').add(new Option(t,t))
- const topics=['量化选股','量化选股策略','组合中的量化选股','指数增强','市场中性','股票多空','CTA','宏观策略','多资产','套利','期权','可转债','债券','择时','日内交易']
+ const topics=['量化选股','杠杆','固收底仓','风险分档','对冲','指数增强','市场中性','股票多空','CTA','宏观策略','多资产','套利','期权','可转债','债券','择时','日内交易']
  const pick=$('facet');pick.options.length=1
  for(const t of topics)if(window.portal.profiles.some(m=>m.discover.includes(t)))pick.add(new Option(t,t))
  $('cards').replaceChildren(cards)
@@ -90,7 +92,7 @@ function filter(){
  let n=0
  const value=$('find').value.trim().toLowerCase(),chosen=$('filter').value
  for(const tile of $('cards').children){
-  tile.hidden=Boolean($('facet').value&&!tile.dataset.topics.split('|').includes($('facet').value))||Boolean(chosen&&chosen!==tile.dataset.type)||!tile.dataset.match.includes(value)
+  tile.hidden=Boolean($('facet').value&&!tile.dataset.topics.split('|').includes($('facet').value))||Boolean(chosen&&(!tile.dataset.models.split('|').includes(chosen)||(['杠杆','择时','固收底仓','市场中性','指数增强','对冲','风险分档'].includes($('facet').value)&&!tile.dataset.joint.split('|').includes(chosen+':'+$('facet').value))))||!tile.dataset.match.includes(value)
   if(!tile.hidden)n++
  }
  $('stats').textContent=n+' 家管理人　·　'+($('facet').value||chosen||($('filter').options.length-1)+' 类策略')

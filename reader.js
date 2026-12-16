@@ -1363,7 +1363,7 @@ async function pane(id){
    section.innerHTML='<div class="lib-title"><h1><em>'+pad(j+1)+'</em>'+sec.title+'</h1><span>'+esc(m.name)+'</span></div>'+
    (sec.id==='profile'?'<div class="identity"><b>'+esc(d.names.join(' · ')||m.name)+'</b><span>资料更新　'+esc(d.updatedAt?.split('T')[0])+'</span></div>':'')+
    (sec.id==='coverage'?'<div class="identity"><b>资料更新　'+esc(d.updatedAt?.split('T')[0])+'</b></div><div class="sizes">'+[['事实',d.facts.length],['策略',d.strategies.length],['产品与份额',d.products.length],['材料',d.sources.length],['图谱节点',d.atlas.nodeCount],['关系',d.atlas.edgeCount]].map(([k,v])=>'<div>'+k+'<strong>'+v.toLocaleString('zh-CN')+'</strong></div>').join('')+'</div>':'')+
-   (sec.id==='strategies'&&m.lineage?msGraphic(true):'')+
+   (sec.id==='strategies'&&m.lineage?modelLibrary()+msGraphic(true):'')+
    (sec.choices.length?'<div class="catalog-tools"><div>'+sec.choices.map((tab,i)=>'<button data-kind="'+i+'">'+tab.name+' <span>'+tab.rows.length+'</span></button>').join('')+'</div><input type="search" aria-label="查找'+sec.title+'" placeholder="查找名称、正文或出处"></div><div class="matches"></div>':'')
    library.append(section)
    if(sec.id==='profile')topicSearch(section,d)
@@ -1801,7 +1801,7 @@ function mast(){
 }
 function reading(){
  const groups=[...new Set(m.a.map(x=>x.g))],lead=m.lead
- main.innerHTML='<div class="layout"><aside><button class="group">概要速读</button>'+groups.map((g,i)=>'<button data-g="'+i+'" data-do="section/'+i+'">'+g+'<span class="cnt">'+pad(m.a.filter(x=>x.g===g).length)+'</span></button>').join('')+readingNav()+'</aside><article><div class="cover"><div class="over">'+(m.company||m.name)+'　·　'+lead.typ+'</div><h1 class="txt">'+lead.title+'</h1><p class="txt">'+lead.body+'</p>'+more(lead)+'</div>'+
+ main.innerHTML='<div class="layout"><aside><button class="group">概要速读</button>'+groups.map((g,i)=>'<button data-g="'+i+'" data-do="section/'+i+'">'+g+'<span class="cnt">'+pad(m.a.filter(x=>x.g===g).length)+'</span></button>').join('')+readingNav()+'</aside><article><div class="cover"><div class="over">'+(m.company||m.name)+'　·　'+lead.typ+'</div><h1 class="txt">'+lead.title+'</h1><p class="txt">'+lead.body+'</p>'+modelHero()+more(lead)+'</div>'+
  groups.map((g,i)=>'<section class="rg" id="g'+i+'"><h2><span>'+pad(i+1)+'</span>'+g+'</h2>'+(g==='策略脉络'&&m.lineage?msGraphic(false):'')+'<div class="paper">'+m.a.filter(q=>q.g===g).map(o=>'<div class="row"><div class="over txt">'+(o.keys.includes('净值')?'历史净值':o.lab)+'</div><div><h3 class="txt">'+o.title+'</h3>'+(o.body?'<p class="txt">'+o.body+'</p>':'')+(o.keys.includes('净值')?mini(m.nav):'')+msMini(o)+more(o)+'</div></div>').join('')+'</div></section>').join('')+'</article></div>'
  setupWorkspace();window.scrollTo(0,0);syncAside()
 }
@@ -2229,6 +2229,7 @@ function msStage(c,stage,scene){
  footer.className='ms-caption'
  footer.append($('.note',copy),$('.cite',copy))
  scene.append(footer)
+ if(c.art==='map')modelStage(footer,scene)
  if(m.lineage.generic&&scene.offsetHeight>stage.clientHeight+1)scene.classList.add('snug')
  if(!m.lineage.generic)$('.track').classList.remove('compact-select')
 }
@@ -2293,6 +2294,39 @@ function msRanking(a){
  return first+'<svg class="ms-out" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 50H12C56 50 41 27 97 27"/><path d="M0 50H12C56 50 41 79 97 79"/></svg>'+right
 }
 
+function modelHero(){
+ const z=m.model
+ return '<div class="origin-brief"><div class="origin-kinds">'+z.roots.map(r=>'<button type="button" class="origin-open" data-method="'+r.c+'"><small>'+esc(r.role)+'</small>'+esc(r.name)+' <i>↗</i></button>').join('')+'</div><div class="origin-how">'+esc(z.how)+'</div></div>'
+}
+function originLine(z,r){
+ return '<article class="origin-row"><header><b>'+esc(r.name)+'</b>'+cite({title:r.name,keys:[r.key]})+'</header><div class="origin-mechanism">'+esc(r.comment||r.risk)+'</div>'+
+ r.lines.map(t=>'<div class="origin-entry">'+itemButton(t.id,t.title,'origin-record')+(t.sample?itemButton(t.sample[0],t.sample[1]+' ↗','origin-sample'):'<span></span>')+'<button class="origin-edge" data-edges="'+esc(t.id)+'">图谱关系 ↗</button></div>').join('')+'</article>'
+}
+function modelDrawer(code){
+ const z=m.model,root=z.roots.find(r=>r.c===code)
+ const rows=z.routes.filter(r=>r.code===code||r.extra===code)
+ const nav=z.roots.map(r=>'<button type="button" class="origin-open" aria-pressed="'+(r.c===code)+'" data-method="'+r.c+'">'+esc(r.name)+'</button>').join('')
+ openDialog(m.name+' · 模型与产品','<div class="origin-wrap"><div class="origin-kinds">'+nav+'</div>'+
+ '<div class="origin-body"><small>'+esc(root.role)+'</small><h3>'+esc(root.name)+'</h3>'+itemButton(root.sid,root.line+' ↗','origin-record')+cite({title:root.name,keys:[root.key]})+'</div>'+
+ (root.tier===0&&m.legacyLead?.body?'<p class="origin-how">'+esc(m.legacyLead.body)+cite(m.legacyLead)+'</p>':'')+rows.map(r=>originLine(z,r)).join('')+'</div>','wide')
+}
+function modelLibrary(){
+ return '<section class="origin-library"><h3>'+esc(m.model.title)+'</h3><div class="origin-how">'+esc(m.model.what)+'</div>'+modelHero()+'</section>'
+}
+function modelStage(footer,scene){
+ const b=document.createElement('button')
+ b.type='button';b.className='origin-foot';b.dataset.method=m.model.roots[0].c
+ b.textContent=m.model.title+'　↗';b.setAttribute('aria-label','查看模型与产品')
+ footer.firstElementChild.replaceWith(b)
+ const kicker=scene.querySelector('.kicker')
+ kicker.innerHTML='<span>'+esc(m.name)+'</span><i></i>'+esc(m.model.title)
+ b.textContent='模型与产品　↗'
+}
+document.addEventListener('click',e=>{
+ const hit=e.target.closest?.('[data-method]')
+ if(!hit||!m.model?.roots.some(r=>r.c===hit.dataset.method))return
+ modelDrawer(hit.dataset.method)
+})
 route()
 
 }
