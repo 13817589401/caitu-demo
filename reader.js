@@ -1117,10 +1117,10 @@ function packet(name){
 const chapterMap=[
  ['profile','主体与公司','公司主体',[['facts','主体事实']]],
  ['team','团队与投研','团队投研',[['people','团队成员'],['facts','投研事实']]],
- ['strategies','策略体系','策略机制',[['methods','研究方法'],['drivers','风险来源'],['checks','风险观察'],['bridges','共同风险'],['interpretations','产品与方法解析'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
+ ['strategies','策略体系','策略机制',[['methods','研究方法'],['drivers','风险来源'],['checks','风险观察'],['measures','观察指标'],['bridges','共同风险'],['interpretations','产品与方法解析'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
  ['products','产品与份额','产品身份',[['products','产品与份额'],['clues','产品补证'],['facts','身份事实'],['relationships','产品关系']]],
  ['terms','条款与运作','条款运作',[['assertions','台账条款'],['contracts','合同版本'],['facts','运作事实']]],
- ['performance','业绩与观察','业绩观察',[['series','历史净值'],['observed','年报分项'],['observations','期间观察'],['facts','业绩事实']]],
+ ['performance','业绩与观察','业绩观察',[['series','历史净值'],['factors','市场联动'],['observed','年报分项'],['observations','期间观察'],['facts','业绩事实']]],
  ['events','事件与观点','事件观点',[['facts','事件与观点']]],
  ['issues','问题与版本','',[['issues','待核与处理']]],
  ['sources','材料与依据','',[['facts','全部事实'],['sources','研究材料']]],
@@ -1167,7 +1167,7 @@ function prepare(d){
    try{const p=JSON.parse(obj.body);obj.body=[p.test_result,p.description,p.summary,p.conclusion,p.text].find(s=>typeof s==='string'&&/[\u4e00-\u9fff]/.test(s))||''}catch{}
   }
   if(!obj.kind)obj.kind=kind
-  obj.category=({annual:'年报分项',cue:'产品补证',common:'共同风险'})[obj.kind]||(obj.kind==='driver'?'风险来源':obj.kind==='risk'?'风险观察':obj.kind==='explanation'?'产品与方法解析':obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display)
+  obj.category=({factor:'市场联动',measure:'观察指标',annual:'年报分项',cue:'产品补证',common:'共同风险'})[obj.kind]||(obj.kind==='driver'?'风险来源':obj.kind==='risk'?'风险观察':obj.kind==='explanation'?'产品与方法解析':obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display)
   if(obj.date&&typeof obj.date==='object')obj.date=[obj.date.from,obj.date.to].filter(x=>typeof x==='string'&&x).join(' 至 ')
   if(obj.date&&/^(unknown|unclear|undated|unspecified|n\/a|null|none|missing|待核)$/i.test(String(obj.date)))obj.date=''
   const pretty=human(obj.title||obj.name||n[2],'')
@@ -1507,19 +1507,21 @@ function renderDetail(r,d){
  const context=rowText(r,d)
  const body=humanBody(r,d)
  const base='<div class="rel-bar"><span>'+esc([r.category,context].filter(Boolean).join(' · '))+'</span>'+(d.edges.has(r.id)?inlineLink('graph?node='+r.id,'图谱关系'):'')+'</div>'
+ if(r.kind==='measure')return base+frame46(r,d)
+ if(r.kind==='factor')return base+detail46(fx46(r.id))
  if(['cue','annual','common'].includes(r.kind))return detail45(r,d,base)
- if(['driver','risk'].includes(r.kind))return detail44(r,d,base)+cross45(r,d)
+ if(['driver','risk'].includes(r.kind))return detail44(r,d,base)+cross45(r,d)+from46(r,d)
  if(r.kind==='explanation')return describe43(r,d,base)
  if(r.kind==='method')return research42(r,d,base)
  if(r.kind==='facet')return facet42(r,d,base)
  if(r.kind==='nav'){
   const pp=r.points
-  return base+'<p>'+esc(sampleLine(r))+'</p><p>'+esc(r.source.name)+' · '+esc(r.source.coverage)+' · 复权净值 · '+pp.length+' 个观测点</p><div class="anchor-values">'+[['起点',0],['回撤峰值',r.peak],['回撤谷值',r.trough],['期末',pp.length-1]].map(([t,i])=>'<div><b>'+t+'</b> '+pp[i][0]+'　'+pp[i][1].toFixed(4)+'</div>').join('')+'</div>'+itemButton(r.productId,d.index.get(r.productId)?.title||'产品与份额','text-action')+summary44(r.id)
+  return base+'<p>'+esc(sampleLine(r))+'</p><p>'+esc(r.source.name)+' · '+esc(r.source.coverage)+' · 复权净值 · '+pp.length+' 个观测点</p><div class="anchor-values">'+[['起点',0],['回撤峰值',r.peak],['回撤谷值',r.trough],['期末',pp.length-1]].map(([t,i])=>'<div><b>'+t+'</b> '+pp[i][0]+'　'+pp[i][1].toFixed(4)+'</div>').join('')+'</div>'+itemButton(r.productId,d.index.get(r.productId)?.title||'产品与份额','text-action')+summary44(r.id)+nav46(r.id)
  }
  let html=base+(body?'<p class="fulltext">'+esc(body)+'</p>':'')+presentFields(r,d)
  const ties=(label,arr)=>!arr.length?'':'<div class="cross-link"><b>'+label+'</b>'+arr.slice(0,4).map(x=>itemButton(x.id,x.title,'text-action')).join('')+(arr.length>4?fold('其他'+label,arr.slice(4)):'')+'</div>'
  if(r.unresolved)html+='<p>所属产品或份额待核对。</p>'
- if(r.kind==='strategy'||isProduct)html+=cross42(r,d)+note43(r,d)+ties43(r,d)+related44(r,d)+clue45(r,d)
+ if(r.kind==='strategy'||isProduct)html+=cross42(r,d)+note43(r,d)+ties43(r,d)+related44(r,d)+clue45(r,d)+from46(r,d)
  if(r.kind==='strategy')html+=ties('对应产品与份额',[...(d.holdings.get(r.id)||[])])
  const owner=d.index.get(r.ownerId)
  if(owner&&owner!==r&&['fact','assertion'].includes(r.kind)&&['strategy','product','share'].includes(owner.kind))html+=ties(owner.kind==='strategy'?'所属策略':'适用对象',[owner])
@@ -1765,7 +1767,7 @@ function reboundSummary(s){
 }
 function historyPanel(i=0){
  const s=choices()[i],a=s.points,p=coords(s,245,74,3,3,6,6),f=s.peak,t=s.trough
- return '<div class="history-top"><b>'+esc(m.original&&!i?s.name+' · '+s.strategy:s.strategy)+'</b>'+(choices().length>1?'<label>切换产品 <select aria-label="概要净值产品" data-do="history">'+choices().map((o,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+esc(o.short)+'</option>').join('')+'</select></label>':'')+'</div><div class="span-dates">'+a[0][0]+' 至 '+a.at(-1)[0]+'　·　'+esc(s.source.name)+'　·　'+a.length+' 个观测点</div><div class="history-plot"><div class="spark"><svg viewBox="0 0 245 74" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="'+a.length+'" aria-label="复权净值" data-mini="'+i+'"><g class="reveal"><rect x="'+p[f][0]+'" width="'+(p[t][0]-p[f][0])+'" height="74" fill="#ffdd62" opacity=".3"/><polyline fill="none" stroke="#0566b9" stroke-width="1.8" points="'+p.join(' ')+'"/><polyline fill="none" stroke="#aa7108" stroke-width="2.3" points="'+p.slice(f,t+1).join(' ')+'"/></g><circle cx="'+p.at(-1)[0]+'" cy="'+p.at(-1)[1]+'" r="3" fill="#004e9d"/></svg><output>'+a.at(-1)[0]+'　'+a.at(-1)[1].toFixed(4)+'</output></div><span>区间收益<b>'+pct(s.return)+'</b></span><span>最大回撤<b>'+pct(s.drawdown)+'</b></span></div><div class="span-dates">回撤峰谷　'+a[f][0]+' 至 '+a[t][0]+'</div>'+reboundSummary(s)+summary44(s.id)+'<div class="history-foot">'+itemButton(s.id,'净值口径','inline-action')+(m.b.some(c=>c.v==='V7')?'<button class="inline-action" data-do="nav/'+i+'">查看净值与回撤 ↗</button>':'')+'</div>'
+ return '<div class="history-top"><b>'+esc(m.original&&!i?s.name+' · '+s.strategy:s.strategy)+'</b>'+(choices().length>1?'<label>切换产品 <select aria-label="概要净值产品" data-do="history">'+choices().map((o,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+esc(o.short)+'</option>').join('')+'</select></label>':'')+'</div><div class="span-dates">'+a[0][0]+' 至 '+a.at(-1)[0]+'　·　'+esc(s.source.name)+'　·　'+a.length+' 个观测点</div><div class="history-plot"><div class="spark"><svg viewBox="0 0 245 74" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="'+a.length+'" aria-label="复权净值" data-mini="'+i+'"><g class="reveal"><rect x="'+p[f][0]+'" width="'+(p[t][0]-p[f][0])+'" height="74" fill="#ffdd62" opacity=".3"/><polyline fill="none" stroke="#0566b9" stroke-width="1.8" points="'+p.join(' ')+'"/><polyline fill="none" stroke="#aa7108" stroke-width="2.3" points="'+p.slice(f,t+1).join(' ')+'"/></g><circle cx="'+p.at(-1)[0]+'" cy="'+p.at(-1)[1]+'" r="3" fill="#004e9d"/></svg><output>'+a.at(-1)[0]+'　'+a.at(-1)[1].toFixed(4)+'</output></div><span>区间收益<b>'+pct(s.return)+'</b></span><span>最大回撤<b>'+pct(s.drawdown)+'</b></span></div><div class="span-dates">回撤峰谷　'+a[f][0]+' 至 '+a[t][0]+'</div>'+reboundSummary(s)+summary44(s.id)+'<div class="history-foot">'+itemButton(s.id,'净值口径','inline-action')+nav46(s.id)+(m.b.some(c=>c.v==='V7')?'<button class="inline-action" data-do="nav/'+i+'">查看净值与回撤 ↗</button>':'')+'</div>'
 }
 function changeHistory(el){
  const row=el.closest('.row'),value=+el.value,box=el.closest('.history')
@@ -1866,7 +1868,7 @@ function choose(i,playing=false){
 }
 function chart(n,c){
  const a=n.points,f=a[n.peak],t=a[n.trough]
- return '<div class="chart"><div class="series-heading"><div class="chart-controls"><h2 class="txt">'+esc(n.name).replace(/(\d+号(?:[A-Z]类份额)?)/g,'<span style="white-space:nowrap">$1</span>')+'</h2><div class="sub">'+a[0][0]+' 至 '+a.at(-1)[0]+' · '+esc(n.source.name)+' · '+esc(n.source.coverage)+' · '+a.length+' 个观测点</div></div>'+chartControls()+'</div>'+
+ return '<div class="chart"><div class="series-heading"><div class="chart-controls"><h2 class="txt">'+esc(n.name).replace(/(\d+号(?:[A-Z]类份额)?)/g,'<span style="white-space:nowrap">$1</span>')+'</h2><div class="sub">'+a[0][0]+' 至 '+a.at(-1)[0]+' · '+esc(n.source.name)+' · '+esc(n.source.coverage)+' · '+a.length+' 个观测点　'+run46(fx46(n.id))+'</div></div>'+chartControls()+'</div>'+
  '<div class="performance"><div class="stats"><div>区间收益<strong>'+pct(n.return)+'</strong></div><div>最大回撤<strong>'+pct(n.drawdown)+'</strong></div></div>'+
  (plotKind==='period'?quarter42(n):'<div class="drawing">'+plotTabs()+'<svg class="plot" tabindex="0" role="slider" aria-label="'+(plotKind==='value'?'历史净值观测点':'历史回撤观测点')+'" aria-valuemin="1" aria-valuemax="'+a.length+'"></svg>'+
  '<div class="peak"><span>峰值净值　'+f[0]+'　'+f[1].toFixed(4)+'</span><span>谷值净值　'+t[0]+'　'+t[1].toFixed(4)+'</span></div></div>')+'</div></div>'
@@ -2187,6 +2189,7 @@ function msScale(ticks){
  return '<div class="ms-axis" aria-hidden="true">'+ticks.map(v=>'<span>'+v+'</span>').join('')+'</div>'
 }
 function msMini(o){
+ if(o.feature==='fx46')return small46()
  if(o.feature==='risk44')return sub44(o)+buttons45()
  if(['mix45','flow45'].includes(o.feature))return glance45(o.feature)
  if(['matrix42','lens42'].includes(o.feature))return sampleGrid42(o)
@@ -2230,6 +2233,7 @@ function msDates(a){
     '<button class="ms-piece" data-keys="'+esc(ks)+'" aria-label="'+esc(t+' '+s)+'的依据"><time>'+t+'</time><span aria-hidden="true"></span><small>'+k+'</small><b>'+s+' <i aria-hidden="true">↗</i></b></button>').join('')+'</div></section>').join('')+'</div>'
 }
 function msBoard(c){
+ if(c.art==='factor46')return main46()
  if(['mix45','flow45'].includes(c.art))return screen45(c)
  if(c.art==='driver44')return make44(c)
  if(['matrix42','lens42'].includes(c.art))return lensBoard42(c)
@@ -2251,12 +2255,14 @@ function msStage(c,stage,scene){
  footer.append($('.note',copy),$('.cite',copy))
  scene.append(footer)
  if(c.art==='map')modelStage(footer,scene)
- if(c.art==='driver44')footer.insertAdjacentHTML('beforeend',opt44(m.risk44)+crossButton45('共同风险'))
+ if(c.art==='driver44')footer.insertAdjacentHTML('beforeend',opt44(m.risk44)+crossButton45('共同风险')+(m.fx46.case!=null&&m.fx46.chapter==null?'<button class="fx-action" data-window45="'+m.fx46.case+'">共同波动 ↗</button>':''))
+ if(c.art==='factor46'){footer.innerHTML='';footer.hidden=true;$('.copy h1',scene).textContent=c.title;start46(scene)}
  if(['mix45','flow45'].includes(c.art)){footer.innerHTML='';footer.hidden=true;hook45(scene)}
  if(m.lineage.generic&&scene.offsetHeight>stage.clientHeight+1)scene.classList.add('snug')
 
 }
 function msMotion(scene,c){
+ if(c.art==='factor46')return
  if(['mix45','flow45'].includes(c.art))return
  if(c.art==='driver44'){draw44(scene);return}
  const ease='cubic-bezier(.18,.78,.22,1)'
@@ -2328,6 +2334,188 @@ function msRanking(a){
 // 所有线条表示推演步骤。数字只在有原始观察点的区间图中按比例绘制。
 
 // 只遍历本次加载的管理人。每家拥有独立的证据、产品和图谱。
+
+// 4.6 统计样本独立于定性情境与合同登记
+function val46(r,n=2){return r==null?'—':(+r.toFixed(n)===0?0:r).toFixed(n).replace(/^-/, '−')}
+function per46(z){return (z>0?'+':'')+val46(z*100)+'%'}
+function fx46(id){return m.fx46.items.find(q=>q.series===id||q.id===id)}
+function icon46(k,t){return itemButton(k,t+' ↗','fx-action')}
+function observe46(id){
+ const row=m.fx46.observations.find(v=>v.drivers.includes(id))
+ return row?icon46(row.id,'核对'+row.title):''
+}
+function nav46(id){
+ const z=fx46(id)
+ return z?icon46(z.id,z.fit?'市场联动':'同日区间'):''
+}
+function from46(r,d){
+ const list=m.fx46.items.filter(q=>q.pid===r.id||q.sid===r.id||q.drivers.includes(r.id))
+ const cue=d.measures.find(q=>q.watch===r.id||q.drivers.includes(r.id))
+ if(!list.length&&!cue)return ''
+ return '<div class="links46">'+(cue?icon46(cue.id,'观察指标 · '+cue.title):'')+list.map(q=>icon46(q.id,q.short+(q.fit?' · 市场联动':' · 同日区间'))).join('')+'</div>'
+}
+function frame46(r,d){
+ const drivers=r.drivers.map(k=>d.index.get(k))
+ return '<div class="fxtext"><small>'+esc(r.label)+'</small><p>'+esc(r.body)+'</p><strong>核对材料</strong><p>'+esc(r.requires)+'</p><div class="links46">'+drivers.map(q=>icon46(q.id,q.short)).join('')+'</div></div>'
+}
+function note46(x){
+ const f=x.fit,n=x.count
+ if(!f)return n+' 个可用区间，逐月核对同期涨跌。'
+ if(x.how==='登记参照')return n+' 期中有 '+f.beat+' 期产品收益高于'+x.kname+'价格指数。'
+ if(x.role==='可转债')return '以'+x.kname+'观察转债市场。'+(x.dual?'股债联动另按两类市场分别估计。':'个券转股条款另查产品材料。')
+ if(x.role==='债券与固收增强')return '综合债券指数反映债市整体变化，信用和利率敏感度需逐券评估。'
+ if(x.role==='股票对冲')return '观察股票与对冲组合留下的市场联动，实际敞口需看持仓。'
+ if(x.role==='期货及商品'||x.role==='套利及其他')return '这里衡量与A股的联动，品种方向和交易信号另查策略材料。'
+ if(x.style)return '控制中证800后，与小盘相对大盘收益差的相关系数为 '+val46(x.style.r)+'。'
+ if(x.dual)return '控制A股后，与中证综合债的相关系数为 '+val46(x.dual[1].r)+'。'
+ return x.kname+'下跌的 '+f.neg+' 期中，样本同步下跌 '+f.neg2+' 期。'
+}
+function small46(){
+ const xs=m.fx46.items.filter(o=>o.fit),c=m.fx46.chapter,ref=m.fx46.case
+ const each=x=>'<section><div><strong>'+esc(x.short)+'</strong><small>'+esc(x.line)+'　·　'+x.begin+' 至 '+x.end+'</small></div><div><span>'+x.kname+' · '+x.count+' 期相关</span><b>'+val46(x.fit.r)+'</b></div><p>'+esc(note46(x))+'</p>'+icon46(x.id,'查看测算')+'</section>'
+ return '<div class="tiles46">'+xs.map(each).join('')+'</div><div class="links46">'+(c!=null?'<button class="inline-action v44" data-do="origin/'+c+'">市场联动图解 ↗</button>':'')+(ref!=null?'<button class="fx-action" data-window45="'+ref+'">比较共同波动 ↗</button>':'')+'</div>'
+}
+function bars46(rows,label=''){
+ return '<div class="meters46">'+(label?'<small>'+esc(label)+'</small>':'')+rows.map(([text,v])=>{
+  const l=50+Math.min(0,v*50),w=Math.abs(v)*50
+  return '<div><span>'+esc(text)+'</span><div class="meter46"><i style="left:'+l+'%;width:'+w+'%;background:'+(v>=0?'#1667d7':'#0b8d87')+';transform-origin:'+(v>=0?'left':'right')+'"></i></div><b>'+val46(v)+'</b></div>'
+ }).join('')+'<div class="ticks46"><span></span><div><span>−1</span><span>0</span><span>+1</span></div><span></span></div></div>'
+}
+function compare46(p){
+ const z=p.fx
+ if(!z)return ''
+ if(z.skip)return '<p class="caption45">'+esc(z.skip)+' 保留原始对照。</p>'
+ const [x,y]=sample45(p)
+ const steps=[['原始相关',z.before],['控制'+z.base,z.after]]
+ if(z.size!=null)steps.push(['再控制规模风格',z.size])
+ const after=z.size??z.after,diff=Math.abs(after)-Math.abs(z.before)
+ const desc=Math.abs(diff)<.05?'调整前后，同步程度接近。':(diff<0?'控制后，剩余波动的相关程度减弱。':'控制后，剩余波动的相关程度增强。')
+ return '<div class="adjust46"><strong>共同波动来自哪里</strong><p>'+p.dates[0]+' 至 '+p.dates.at(-1)+'　·　同一批 '+p.n+' 个区间</p>'+bars46(steps)+'<p>'+desc+'用同一组市场变量分别拟合两只产品，再对剩余收益计算相关系数。'+(z.size!=null?'规模风格取中证1000与沪深300的收益差。':'')+'</p>'+(z.split.length?'<p>最后一步分段复算　前 '+Math.floor(z.n/2)+' 期 '+val46(z.split[0])+'　后 '+Math.ceil(z.n/2)+' 期 '+val46(z.split[1])+'</p>':'')+'<div class="links46">'+icon46(fx46(x.id).id,'本家样本 · '+x.short)+'<button class="fx-action" data-other45="'+esc(p.peer)+'" data-point="'+esc('FX46-'+y.id)+'">对照样本 · '+esc(y.short)+' ↗</button></div></div>'
+}
+function primary46(x){
+ const f=x.fit,idx=x.kname
+ const sign=x.how==='登记参照'?'策略参照 · 价格指数':x.how==='同类市场'?'同类市场参照':'A股市场参照'
+ return '<div class="summary46"><div class="pret46">'+x.begin+' 至 '+x.end+'　·　'+x.count+' 期</div><h4>'+esc(x.name)+'</h4><div class="hero46"><strong>'+val46(f.r)+'</strong><span>与'+idx+'的收益相关<br><small>'+sign+'</small></span></div><p>'+esc(note46(x))+'</p></div>'
+}
+function diagnostic46(x){
+ const f=x.fit
+ if(!f)return '<p>'+esc(x.body)+'</p>'
+ const split=f.split.length
+ const sensitivity=split?'<p>'+x.kname+'区间收益每增加 1 个百分点，样本拟合收益平均变化 '+val46(f.b)+' 个百分点。斜率描述历史敏感度。</p>':'<p>本次少于 24 期，仅观察同期涨跌。</p>'
+ return '<section class="diag46"><strong>关系有多稳定</strong>'+sensitivity+
+ (x.style?'<p>同时纳入中证800和规模风格后，市场斜率为 '+val46(x.style.marketB)+'，规模斜率为 '+val46(x.style.b)+'。每项斜率表示另一项不变时，该项收益变化 1 个百分点对应的拟合变化。</p>':'')+
+ (split?bars46([['全段',f.r],['前 '+Math.floor(x.count/2)+' 期',f.split[0]],['后 '+Math.ceil(x.count/2)+' 期',f.split[1]]],'各段分别与'+x.kname+'计算收益相关'):'')+
+ (f.loo.length?'<p>每次去掉一个月重算，相关系数在 '+val46(f.loo[0])+' 至 '+val46(f.loo[1])+' 之间。</p>':'')+'</section>'
+}
+function style46(x){
+ const z=x.style,positive=z.r>0,split=z.split[0]*z.split[1]<0
+ return '<div class="size46">'+bars46([['全段',z.r],['前 '+Math.floor(x.count/2)+' 期',z.split[0]],['后 '+Math.ceil(x.count/2)+' 期',z.split[1]]],'控制中证800后的规模风格相关')+'<p>'+ (split?'前后两段方向不同，风格关系随时间变化。':Math.abs(z.r)<.2?'全段线性相关程度较弱。':positive?'小盘相对走强时，样本扣除市场影响后的收益也倾向走强。':'大盘相对走强时，样本扣除市场影响后的收益倾向走强。')+'</p></div>'
+}
+function sector46(x,small=false){
+ const table=x.sectors.map(v=>'<div class="srow46"><strong>'+v.label+'</strong>'+[v.r,...v.split].map(n=>'<span style="--fog:'+Math.min(1,Math.abs(n)+.045)+'" class="'+(n>0?'pos46':'neg46')+'">'+val46(n)+'</span>').join('')+'</div>').join('')
+ return '<div class="sector46"><div class="srow46"><span>行业</span><span>全段</span><span>前段</span><span>后段</span></div>'+table+'</div>'
+}
+function dual46(x){
+ return bars46(x.dual.map(t=>[t.label,t.r]),'控制另一类市场后的收益相关')+'<p>股市取中证800，债市取中证综合债。分别看两边独立的线性关系。</p>'
+}
+function matrix46(x){
+ return '<section class="diag46"><strong>行业联动</strong><p>控制市场和规模后，对比样本与各行业相对中证800的涨跌。蓝色表示同向，绿色表示反向。前 '+Math.floor(x.count/2)+' 期与后 '+Math.ceil(x.count/2)+' 期分别估计。</p>'+sector46(x)+'<p>行业按固定顺序列出。持仓权重需从同日持仓表核对。</p></section>'
+}
+function detail46(x){
+ const q=x.rows,style=x.style
+ const table=q?'<details class="table45"><summary>逐月核对 · '+x.count+' 个有效区间</summary><div class="scroll46"><table><thead><tr><th>区间</th><th>产品</th><th>'+x.kname+'</th>'+(x.key!=='000906'?'<th>中证800</th>':'')+(style?'<th>小盘减大盘</th>':'')+'</tr></thead><tbody>'+q.map(v=>'<tr><td>'+v[0]+' 至 '+v[1]+'</td><td>'+per46(v[2])+'</td><td>'+per46(v[3])+'</td>'+(x.key!=='000906'?'<td>'+per46(v[4])+'</td>':'')+(style?'<td>'+per46(v[5])+'</td>':'')+'</tr>').join('')+'</tbody></table></div></details>':''
+ const sample=m.samples.find(o=>o.id===x.series)
+ return '<div class="full46">'+(x.fit?primary46(x):'')+diagnostic46(x)+
+ (style?'<section class="diag46"><strong>大小盘风格</strong><p>小盘相对大盘的变化取中证1000减沪深300的区间收益。让两边先扣除中证800的线性影响，再比较剩余波动。</p>'+style46(x)+'</section>':'')+
+ (x.dual?'<section class="diag46"><strong>股债联动</strong>'+dual46(x)+'</section>':'')+
+ (x.sectors.length?matrix46(x):'')+table+
+ '<details class="table45"><summary>数据与计算方法</summary><p>'+esc(sample.source.name)+' · 复权净值。中证指数有限公司 · '+x.kname+'（'+x.key+'）'+(style?'、中证800、沪深300和中证1000':'')+(x.sectors.length?'、中证行业系列（金融与地产合并）':'')+(x.dual?'、中证800与中证综合债':'')+'。</p><p>在样本最后一个有月末观测的月份向前取最多 60 个月。每月最后七个自然日内取末次净值，只用相邻两个月且两端都有同日行情的简单收益。'+(x.breaks?'本段存在 '+x.breaks+' 处间断，未跨缺月计算。':'')+'各样本起止日期可以不同。</p><p>12 期起给出皮尔逊相关系数。24 期起按样本顺序分段，并按策略计算偏相关。行业观察至少 36 期。控制变量使用带截距的最小二乘拟合，保留残差。收益相关描述样本同期关系，实际风险来源需结合持仓、交易和成本。</p></details>'+
+ '<div class="links46">'+icon46(x.series,'历史净值')+icon46(x.pid,'对应产品')+icon46(x.sid,'登记策略')+(x.benchFact?icon46(x.benchFact,'策略参照依据'):'')+x.drivers.map((k,i)=>icon46(k,'风险路径'+(x.drivers.length>1?' '+(i+1):''))).join('')+'</div></div>'
+}
+function monthly46(x){
+ const w=x.rows
+ if(!w)return bars46([['全段',x.fit.r],...(x.fit.split.length?[['前段',x.fit.split[0]],['后段',x.fit.split[1]]]:[]),['去一个月 · 低',x.fit.loo[0]],['去一个月 · 高',x.fit.loo[1]]],'收益相关与单月影响范围')
+ const peak=Math.max(.002,Math.max(...w.flatMap(v=>[Math.abs(v[2]),Math.abs(v[3])]))),unit=peak<.05?.005:peak<.14?.02:.05
+ const l=Math.ceil(peak/unit)*unit,step=528/w.length,width=Math.min(13,step*.4)
+ let svg='<rect id="month-mark" x="64" y="10" height="230" width="'+step+'" fill="#126aec" opacity=".07" rx="3"/>'
+ for(const j of [-1,-.5,0,.5,1]){
+   const y=125-j*108
+   svg+='<line x1="64" x2="592" y1="'+y+'" y2="'+y+'" stroke="'+(j?'#cfdfeF':'#8faac8')+'" stroke-width="'+(j?1:1.3)+'" '+(j?'stroke-dasharray="3 4"':'')+'/><text x="58" y="'+(y+5)+'" text-anchor="end">'+ +(l*100*j).toFixed(2)+'%</text>'
+ }
+ w.forEach((r,i)=>{
+   const x=64+step*(i+.5)
+   ;[r[2],r[3]].forEach((n,k)=>{
+     const h=Math.abs(n)*108/l
+     svg+='<rect class="column46" x="'+(x+(k?.4:-width-.4))+'" y="'+(125-(n>0?h:0))+'" height="'+h+'" width="'+width+'" rx="'+Math.min(1.7,h/2)+'" fill="'+(k?'#0c938c':'#1166d3')+'" style="transform-origin:'+x+'px 125px;--lag:'+Math.round(340*i/w.length)+'ms"/>'
+   })
+   if(i===0||i===w.length-1||(i%Math.ceil(w.length/5)===0&&w.length-1-i>=w.length/8))svg+='<text x="'+x+'" y="261" text-anchor="middle">'+r[1].slice(2,7)+'</text>'
+ })
+ return '<div class="monthly46" data-series46="'+esc(x.series)+'" tabindex="0" aria-label="逐月收益，左右方向键切换"><div class="leg46"><span>产品</span><span>'+x.kname+'</span></div><svg viewBox="0 0 620 273" role="img" aria-label="同一月份内产品与指数的收益">'+svg+'</svg><div class="pick46" aria-live="polite"></div></div>'
+}
+function start46(box){
+ const el=$('.monthly46',box)
+ if(!el)return
+ const x=fx46(el.dataset.series46),w=x.rows,svg=$('svg',el),rect=$('#month-mark',el),label=$('.pick46',el)
+ let i=0
+ const draw=j=>{
+  i=Math.max(0,Math.min(w.length-1,j));const t=w[i]
+  rect.setAttribute('x',64+528*i/w.length)
+  label.innerHTML='<span>'+t[0]+' 至 '+t[1]+'</span><b>产品 '+per46(t[2])+'</b><b>'+x.kname+' '+per46(t[3])+'</b>'
+ }
+ const point=e=>{const t=svg.getScreenCTM();if(t)draw(Math.floor((new DOMPoint(e.clientX,e.clientY).matrixTransform(t.inverse()).x-64)*w.length/528))}
+ svg.onpointerdown=svg.onpointermove=point
+ el.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();e.stopPropagation();draw(i+(e.key==='ArrowRight'?1:-1))}}
+ draw(w.length-1)
+}
+function fxBoard(x,tab='r'){
+ const opts=[['r',x.rows?'同期收益':'期间稳定性']]
+ if(x.style)opts.push(['sz','大小盘'])
+ if(x.sectors.length)opts.push(['ind','行业'])
+ if(x.dual)opts.push(['dual','股债'])
+ const labels={
+   r:[x.topic,x.explain],
+   sz:['小盘相对走强时，组合怎样变化','用中证1000减沪深300的收益差表示大小盘风格，再控制中证800的影响。'],
+   ind:['行业涨跌，哪些与组合更同步','扣除市场和规模影响后，比较各行业相对中证800的涨跌。'],
+   dual:['控制另一类资产后，股债各有多大联系','分别观察组合和中证800、中证综合债的收益相关。']
+ }
+ const info=labels[tab]
+ const nav='<div class="fx-nav">'+(m.fx46.items.filter(z=>z.fit).length>1?'<select data-switch46 aria-label="市场联动样本">'+m.fx46.items.filter(z=>z.fit).map(z=>'<option value="'+esc(z.id)+'" '+(x===z?'selected':'')+'>'+esc(z.short)+'</option>').join('')+'</select>':'')+(opts.length>1?'<div>'+opts.map(([k,t])=>'<button data-fxview="'+k+'" aria-pressed="'+(tab===k)+'">'+t+'</button>').join('')+'</div>':'')+'</div>'
+ let left=primary46(x)
+ if(tab==='ind')left='<div class="summary46"><div class="pret46">'+x.begin+' 至 '+x.end+'　·　'+x.count+' 期</div><h4>'+esc(x.name)+'</h4><p>前 '+Math.floor(x.count/2)+' 期与后 '+Math.ceil(x.count/2)+' 期分别计算。颜色越深，相关程度越强。</p><div class="leg46"><span>同向</span><span>反向</span></div><p>行业联动提供查证方向，实际持仓权重需看持仓表。</p></div>'
+ if(tab==='sz'||tab==='dual')left='<div class="summary46"><div class="pret46">'+x.begin+' 至 '+x.end+'　·　'+x.count+' 期</div><h4>'+esc(x.name)+'</h4><div class="hero46"><strong>'+val46(x.market.r)+'</strong><span>与中证800<br>原始相关</span></div><p>两组收益分别扣除与控制变量共同变动的部分。</p></div>'
+ const right=tab==='ind'?sector46(x):tab==='sz'?style46(x):tab==='dual'?dual46(x):monthly46(x)
+ const other=m.bridge45.pairs.findIndex(p=>p.x===x.series&&p.fx?.after!=null)
+ return '<div class="fx-inside" data-which46="'+esc(x.id)+'" data-view46="'+tab+'" data-title="'+esc(info[0])+'" data-subtitle="'+esc(info[1])+'"><div class="fx-help">'+esc(info[1])+'</div>'+nav+'<div class="grid46">'+left+'<div class="graphic46">'+right+'</div></div><div class="links46">'+icon46(x.id,'区间与方法')+(other>=0?'<button class="fx-action" data-window45="'+other+'">比较共同波动 ↗</button>':'')+'</div></div>'
+}
+function refresh46(box,x,tab){
+ const f=$('.fx-inside',box)
+ f.outerHTML=fxBoard(x,tab);const el=$('.fx-inside',box)
+ const scene=box.closest('.scene')
+ if(scene){$('.copy h1',scene).textContent=el.dataset.title;$('.copy p.txt',scene).textContent=el.dataset.subtitle}
+ start46(box)
+}
+function open46(x){
+ if(!x.fit)return explore(x.id)
+ stack=[]
+ openDialog(m.name+' · 市场联动','<div class="fx-board">'+fxBoard(x)+'</div>','wide')
+ start46(modal)
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest?.('[data-fxview],[data-op46]')
+ if(!el)return
+ const fx=el.dataset
+ if(fx.op46){open46(fx46(fx.op46));return}
+ const box=el.closest('.fx-board')
+ refresh46(box,fx46($('.fx-inside',box).dataset.which46),fx.fxview)
+})
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-switch46]'))refresh46(e.target.closest('.fx-board'),fx46(e.target.value),'r')
+})
+function run46(x){
+ return x?'<button type="button" class="fx-action" data-op46="'+esc(x.id)+'">市场联动 ↗</button>':''
+}
+function main46(){return '<figure class="board ms-board fx-board">'+fxBoard(m.fx46.items[0])+'</figure>'}
+
 function by45(slug){return data.find(y=>y.slug===slug)}
 function group45(d){return m.bridge45.groups[d]}
 function opposite45(id,t){
@@ -2418,7 +2606,7 @@ function crossPanel45(id,slug='',chosen=-1){
    return '<section><small>'+esc(t.name)+(research?'　·　'+esc(research):'')+'</small>'+ways.map(a=>'<div>'+link(a.id,a.short+' ↗')+'<p>'+esc(a.action)+'</p></div>').join('')+'</section>'
  }
  return '<div class="common45" data-hub="'+id+'" data-peer="'+esc(y.slug)+'"><div class="menus45">'+select+menu45('对照管理人','peer',groups,y.slug)+'</div><div class="paths45">'+path(m)+path(y)+'</div><div class="readout45"><b>'+esc(g.label)+'</b>　'+esc(g.body)+' <span>核对　'+esc(g.watch)+'</span></div>'+
- (num!==undefined?((lines.length>1?menu45('净值组合','combo',lines.map(([p,i])=>[i,sampleOption45(p)]),num):'')+article45(num,true,id)+details45(num)):'<p class="caption45">这两条策略缺少连续 12 个可比区间或对应净值，当前按材料比较交易机制。</p>')+'</div>'
+ (num!==undefined?((lines.length>1?menu45('净值组合','combo',lines.map(([p,i])=>[i,sampleOption45(p)]),num):'')+article45(num,true,id)+compare46(kit.pairs[num])+details45(num)):'<p class="caption45">这两条策略缺少连续 12 个可比区间或对应净值，当前按材料比较交易机制。</p>')+'</div>'
 }
 function annual45(r,compact=false){
  const vals=Object.entries(r.values).filter(([k,x])=>x).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))
@@ -2460,7 +2648,7 @@ function page45(kind,i){
  const kit=m.bridge45
  if(kind==='flow45')return annual45(kit.annual[i],true)+itemButton(kit.annual[i].id,'核对年报 ↗','action45')
  const p=kit.pairs[i]
- return article45(i)+'<button type="button" class="action45" data-window45="'+i+'">策略路径与全部区间 ↗</button>'
+ return article45(i)+'<button type="button" class="action45" data-window45="'+i+'">策略路径与共同波动 ↗</button>'
 }
 function hook45(box){
  const root=$('.paired45',box)
@@ -2537,7 +2725,7 @@ function route44(x){
 }
 function sub44(q){
  const c=m.risk44
- return '<div class="brief44">'+c.pair.map((x,i)=>'<div><span>'+esc(x.lab)+'</span><section><b>'+esc(x.move)+'</b><p>'+esc(x.when+'，'+x.then+'。')+'</p></section>'+route44(x)+'</div>').join('')+'</div><button class="inline-action v44" data-do="origin/'+c.chapter+'">看风险图解 ↗</button>'
+ return '<div class="brief44">'+c.pair.map((x,i)=>'<div><span>'+esc(x.lab)+'</span><section><b>'+esc(x.move)+'</b><p>'+esc(x.when+'，'+x.then+'。')+'</p></section>'+ '<aside class="read46">'+route44(x)+observe46(x.target)+'</aside></div>').join('')+'</div><button class="inline-action v44" data-do="origin/'+c.chapter+'">看风险图解 ↗</button>'
 }
 function detail44(r,d,base){
  const to=(id,l)=>itemButton(id,l||d.index.get(id)?.title||'完整资料','link42')
