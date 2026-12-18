@@ -1117,10 +1117,10 @@ function packet(name){
 const chapterMap=[
  ['profile','主体与公司','公司主体',[['facts','主体事实']]],
  ['team','团队与投研','团队投研',[['people','团队成员'],['facts','投研事实']]],
- ['strategies','策略体系','策略机制',[['methods','研究方法'],['drivers','风险来源'],['checks','风险观察'],['interpretations','产品与方法解析'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
- ['products','产品与份额','产品身份',[['products','产品与份额'],['facts','身份事实'],['relationships','产品关系']]],
+ ['strategies','策略体系','策略机制',[['methods','研究方法'],['drivers','风险来源'],['checks','风险观察'],['bridges','共同风险'],['interpretations','产品与方法解析'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
+ ['products','产品与份额','产品身份',[['products','产品与份额'],['clues','产品补证'],['facts','身份事实'],['relationships','产品关系']]],
  ['terms','条款与运作','条款运作',[['assertions','台账条款'],['contracts','合同版本'],['facts','运作事实']]],
- ['performance','业绩与观察','业绩观察',[['series','历史净值'],['observations','期间观察'],['facts','业绩事实']]],
+ ['performance','业绩与观察','业绩观察',[['series','历史净值'],['observed','年报分项'],['observations','期间观察'],['facts','业绩事实']]],
  ['events','事件与观点','事件观点',[['facts','事件与观点']]],
  ['issues','问题与版本','',[['issues','待核与处理']]],
  ['sources','材料与依据','',[['facts','全部事实'],['sources','研究材料']]],
@@ -1167,7 +1167,7 @@ function prepare(d){
    try{const p=JSON.parse(obj.body);obj.body=[p.test_result,p.description,p.summary,p.conclusion,p.text].find(s=>typeof s==='string'&&/[\u4e00-\u9fff]/.test(s))||''}catch{}
   }
   if(!obj.kind)obj.kind=kind
-  obj.category=obj.kind==='driver'?'风险来源':obj.kind==='risk'?'风险观察':obj.kind==='explanation'?'产品与方法解析':obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display
+  obj.category=({annual:'年报分项',cue:'产品补证',common:'共同风险'})[obj.kind]||(obj.kind==='driver'?'风险来源':obj.kind==='risk'?'风险观察':obj.kind==='explanation'?'产品与方法解析':obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display)
   if(obj.date&&typeof obj.date==='object')obj.date=[obj.date.from,obj.date.to].filter(x=>typeof x==='string'&&x).join(' 至 ')
   if(obj.date&&/^(unknown|unclear|undated|unspecified|n\/a|null|none|missing|待核)$/i.test(String(obj.date)))obj.date=''
   const pretty=human(obj.title||obj.name||n[2],'')
@@ -1449,7 +1449,7 @@ function renderList(d,q,section){
 }
 function sampleLine(n){return n.points[0][0]+' 至 '+n.points.at(-1)[0]+'　·　区间收益 '+pct(n.return)+'　·　最大回撤 '+pct(n.drawdown)}
 function renderAtlas(host,d){
- host.innerHTML='<div id="star"></div>'
+ host.innerHTML='<div class="gx45">'+crossButton45('跨管理人 · 共同风险')+'</div><div id="star"></div>'
  const target=$('#star').attachShadow({mode:'open'})
  target.innerHTML='<style>:host{--a-ink:#132e49;--a-edge:#c9dbe8}*{box-sizing:border-box}button,input,select{font:inherit}button{cursor:pointer}h1,h2,h3,p{margin:0}[hidden]{display:none!important}' +atlasCSS+'</style><div></div>'
  const key=id=>id.slice(id.indexOf(':')+1)
@@ -1507,7 +1507,8 @@ function renderDetail(r,d){
  const context=rowText(r,d)
  const body=humanBody(r,d)
  const base='<div class="rel-bar"><span>'+esc([r.category,context].filter(Boolean).join(' · '))+'</span>'+(d.edges.has(r.id)?inlineLink('graph?node='+r.id,'图谱关系'):'')+'</div>'
- if(['driver','risk'].includes(r.kind))return detail44(r,d,base)
+ if(['cue','annual','common'].includes(r.kind))return detail45(r,d,base)
+ if(['driver','risk'].includes(r.kind))return detail44(r,d,base)+cross45(r,d)
  if(r.kind==='explanation')return describe43(r,d,base)
  if(r.kind==='method')return research42(r,d,base)
  if(r.kind==='facet')return facet42(r,d,base)
@@ -1518,7 +1519,7 @@ function renderDetail(r,d){
  let html=base+(body?'<p class="fulltext">'+esc(body)+'</p>':'')+presentFields(r,d)
  const ties=(label,arr)=>!arr.length?'':'<div class="cross-link"><b>'+label+'</b>'+arr.slice(0,4).map(x=>itemButton(x.id,x.title,'text-action')).join('')+(arr.length>4?fold('其他'+label,arr.slice(4)):'')+'</div>'
  if(r.unresolved)html+='<p>所属产品或份额待核对。</p>'
- if(r.kind==='strategy'||isProduct)html+=cross42(r,d)+note43(r,d)+ties43(r,d)+related44(r,d)
+ if(r.kind==='strategy'||isProduct)html+=cross42(r,d)+note43(r,d)+ties43(r,d)+related44(r,d)+clue45(r,d)
  if(r.kind==='strategy')html+=ties('对应产品与份额',[...(d.holdings.get(r.id)||[])])
  const owner=d.index.get(r.ownerId)
  if(owner&&owner!==r&&['fact','assertion'].includes(r.kind)&&['strategy','product','share'].includes(owner.kind))html+=ties(owner.kind==='strategy'?'所属策略':'适用对象',[owner])
@@ -1577,7 +1578,7 @@ function relationPage(r,d,focus=null){
  const text=focus?.quote||humanBody(r,d)
  const quotes=(r.locators||[]).filter(loc=>loc.quote&&loc.lines?.[0]&&d.index.get(loc.source_id)?.readable&&(r.sourceIds||[]).includes(loc.source_id))
  const quote=quotes.length===1?'<div class="source-lines"><blockquote>'+esc(quotes[0].quote)+'</blockquote>'+refLine(quotes[0].source_id,d,quotes[0].lines[0],'L'+quotes[0].lines[0])+'</div>':''
- return relationTrail(d)+'<div class="rel-bar"><b>'+esc(r.category)+' · '+hits.length+' 个关联对象</b>'+(focus?'<button class="inline-action" data-record="'+esc(r.id)+'" data-context="'+esc(Object.keys(m.refs).find(k=>m.refs[k]===focus))+'">完整资料</button>':itemButton(r.id,'完整资料','inline-action'))+'</div>'+(text?'<p>'+esc(text)+'</p>':'')+quote+
+ return relationTrail(d)+'<div class="rel-bar"><b>'+esc(r.category)+' · '+hits.length+' 个关联对象</b>'+(focus?'<button class="inline-action" data-record="'+esc(r.id)+'" data-context="'+esc(Object.keys(m.refs).find(k=>m.refs[k]===focus))+'">完整资料</button>':itemButton(r.id,'完整资料','inline-action'))+'</div>'+(text?'<p>'+esc(text)+'</p>':'')+cross45(r,d)+quote+
  '<div class="filter-rel"><select aria-label="关系对象" id="rel-kind"><option value="">全部对象</option>'+cats.map(z=>'<option>'+esc(z)+'</option>').join('')+'</select><input id="rel-query" placeholder="筛选相邻对象" type="search" aria-label="筛选相邻对象"></div><div id="edge-list"></div>'
 }
 function drawRelations(d,r){
@@ -1677,6 +1678,7 @@ async function explore(id,kind='record',line=1,back=false,end=1,where=''){
    const focus=m.refs[where]?.fact===row.id?m.refs[where]:null
    openDialog(focus?.context||row.title,kind==='edges'?relationPage(row,d,focus):focus?msContext(row,d,focus):renderDetail(row,d),'wide')
    if(kind==='edges')drawRelations(d,row)
+   else if(['common','annual'].includes(row.kind))resume45(row,where)
   }
  }catch(err){console.error(err);if(ticket===detailTicket)openDialog('阅读资料','<p>资料暂时无法载入，请检查网络后重试。</p>')}
 }
@@ -1800,7 +1802,7 @@ function proof(keys,idx=0){
 }).join('')
 }
 function pick(t,i){const c=t.parentElement.parentElement;c.innerHTML=proof(t.dataset.list.split(' '),i);all('button',c)[i].focus({preventScroll:true})}
-const more=o=>'<details><summary>依据</summary>'+'<div>'+proof(o.keys)+'</div></details>'
+const more=o=>!o.keys.length?'':'<details><summary>依据</summary>'+'<div>'+proof(o.keys)+'</div></details>'
 function cite(o,t='依据'){return '<button class="cite" data-keys="'+o.keys.join(' ')+'" aria-label="'+esc(o.title)+'的依据">'+t+'</button>'}
 document.addEventListener('click',e=>{if(e.target===modal)modal.close()})
 function mast(){
@@ -2007,7 +2009,7 @@ function turn(d){
  if(split&&((d>0&&!part)||(d<0&&part)))return go(m.slug,'b',num,1-part)
  if(num+d>=0&&num+d<m.b.length)go(m.slug,'b',num+d,d<0?1:0)
 }
-function route(){const [slug,x,i,s,sample,view]=location.hash.slice(1).split('/');go(slug,x,Number.isInteger(+i)?+i:0,s==='1'?1:0,false,sample,view);if(x==='a'&&i){if(i==='lineage'){focusGroup(0);return}if(i==='record'||i==='edges')explore(s,i);else if(i==='graph'||i==='catalog'||chapterMap.some(z=>z[0]===i))pane(i)}}
+function route(){const [slug,x,i,s,sample,view]=location.hash.slice(1).split('/');go(slug,x,Number.isInteger(+i)?+i:0,s==='1'?1:0,false,sample,view);if(x==='a'&&i){if(i==='lineage'){focusGroup(0);return}if(i==='record'||i==='edges')explore(s,i,1,false,1,i==='record'&&s?.startsWith('COMMON45-')&&sample?'pair:'+sample+':'+(view||''):'');else if(i==='graph'||i==='catalog'||chapterMap.some(z=>z[0]===i))pane(i)}}
 function ignore(e){return mode!=='b'||modal.open||e.ctrlKey||e.metaKey||e.target.closest?.('select,dialog,.plot,.track,.scale,.sample-sw,.metric-sw,input,textarea')}
 window.addEventListener('keydown',e=>{if(ignore(e)||e.repeat)return
  const d=['ArrowDown','ArrowRight','PageDown'].includes(e.key)?1:['ArrowUp','ArrowLeft','PageUp'].includes(e.key)?-1:0
@@ -2185,7 +2187,8 @@ function msScale(ticks){
  return '<div class="ms-axis" aria-hidden="true">'+ticks.map(v=>'<span>'+v+'</span>').join('')+'</div>'
 }
 function msMini(o){
- if(o.feature==='risk44')return sub44(o)
+ if(o.feature==='risk44')return sub44(o)+buttons45()
+ if(['mix45','flow45'].includes(o.feature))return glance45(o.feature)
  if(['matrix42','lens42'].includes(o.feature))return sampleGrid42(o)
  if(!o.feature)return ''
  const a=m.lineage
@@ -2227,6 +2230,7 @@ function msDates(a){
     '<button class="ms-piece" data-keys="'+esc(ks)+'" aria-label="'+esc(t+' '+s)+'的依据"><time>'+t+'</time><span aria-hidden="true"></span><small>'+k+'</small><b>'+s+' <i aria-hidden="true">↗</i></b></button>').join('')+'</div></section>').join('')+'</div>'
 }
 function msBoard(c){
+ if(['mix45','flow45'].includes(c.art))return screen45(c)
  if(c.art==='driver44')return make44(c)
  if(['matrix42','lens42'].includes(c.art))return lensBoard42(c)
  if(c.art==='examples')return '<figure class="board ms-board ms-examples" style="--n:'+m.lineage.examples.length+'">'+m.lineage.examples.map(t=>'<div class="ms-piece"><small>'+esc(t.lab)+'</small><button data-record="'+esc(t.id)+'">'+esc(t.title)+' ↗</button><span>'+esc(t.goal)+'</span></div>').join('')+'</figure>' 
@@ -2247,11 +2251,13 @@ function msStage(c,stage,scene){
  footer.append($('.note',copy),$('.cite',copy))
  scene.append(footer)
  if(c.art==='map')modelStage(footer,scene)
- if(c.art==='driver44')footer.insertAdjacentHTML('beforeend',opt44(m.risk44))
+ if(c.art==='driver44')footer.insertAdjacentHTML('beforeend',opt44(m.risk44)+crossButton45('共同风险'))
+ if(['mix45','flow45'].includes(c.art)){footer.innerHTML='';footer.hidden=true;hook45(scene)}
  if(m.lineage.generic&&scene.offsetHeight>stage.clientHeight+1)scene.classList.add('snug')
 
 }
 function msMotion(scene,c){
+ if(['mix45','flow45'].includes(c.art))return
  if(c.art==='driver44'){draw44(scene);return}
  const ease='cubic-bezier(.18,.78,.22,1)'
  const enter=(nodes,delay,step=64)=>nodes.forEach((el,i)=>el.animate([{transform:'translateY(11px)',opacity:0},{transform:'none',opacity:1}],{duration:450,delay:delay+i*step,easing:ease,fill:'backwards'}))
@@ -2320,6 +2326,212 @@ function msRanking(a){
 
 
 // 所有线条表示推演步骤。数字只在有原始观察点的区间图中按比例绘制。
+
+// 只遍历本次加载的管理人。每家拥有独立的证据、产品和图谱。
+function by45(slug){return data.find(y=>y.slug===slug)}
+function group45(d){return m.bridge45.groups[d]}
+function opposite45(id,t){
+ const a=group45(id),b=t?.bridge45.groups[id]
+ return b&&(id!=='COMMON45-42'||a.ways.some(v=>b.ways.some(u=>u.source!==v.source)))
+}
+function common45(){return m.bridge45.pairs[0]?.groups[0]||Object.keys(m.bridge45.groups).find(id=>data.some(y=>y!==m&&opposite45(id,y)))||Object.keys(m.bridge45.groups)[0]}
+function crossButton45(t,id=common45()){return '<button type="button" class="cite action45" data-record="'+esc(id)+'">'+esc(t)+' ↗</button>'}
+function buttons45(){
+ return '<div class="links45">'+crossButton45('跨管理人看共同风险')+(m.bridge45.clues.length?'<button class="action45" data-cues45>产品补证 ↗</button>':'')+'</div>'
+}
+function cross45(r,d){
+ if(r.kind==='common')return crossButton45('跨管理人观察',r.id)
+ const id=d.bridges.find(y=>y.local===(r.watchId||r.id))?.id
+ if(!id)return ''
+ const count=data.filter(y=>y!==m&&opposite45(id,y)).length
+ return count?'<div class="frame43 neighbor45"><small>同类风险 · '+esc(group45(id).label)+'</small>'+crossButton45('查看其他 '+count+' 家的对应策略',id)+'</div>':''
+}
+function clue45(r,d){
+ const items=[...d.clues,...d.observed].filter(z=>z.pid===r.id)
+ return items.map(z=>'<div class="frame43"><small>'+esc(z.scope||'主产品年报')+'</small><p>'+esc(z.body)+'</p>'+itemButton(z.id,z.kind==='annual'?'查看分项 ↗':'材料与核对项 ↗','link42')+'</div>').join('')
+}
+function menu45(label,id,opts,sel){
+ return '<label class="menu45"><small>'+esc(label)+'</small><select data-pick45="'+id+'" aria-label="'+esc(label)+'">'+opts.map(([k,v])=>'<option '+(String(sel)===String(k)?'selected ':'')+'value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select></label>'
+}
+function sample45(p){
+ const y=by45(p.peer)
+ return [m.samples.find(o=>o.id===p.x),y.samples.find(o=>o.id===p.y),y]
+}
+function money45(z){
+ if(z&&Math.abs(z)<10000)return z<0?'−<0.01':'+<0.01'
+ return (z>0?'+':'')+(z/1000000).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
+}
+function rate45(r){return (r>0?'+':'')+(100*r).toFixed(2)+'%'}
+function glance45(kind){
+ const b=m.bridge45,idx=b[kind],jump=(id,label)=>idx===undefined?crossButton45(label,id):'<button class="inline-action v44" data-do="origin/'+idx+'">'+label+' ↗</button>'
+ if(kind==='flow45'){
+    const r=b.annual[0],top=Object.entries(r.values).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))[0]
+    return '<div class="peek45"><b>'+esc(r.name)+'</b><p>'+r.begin+' 至 '+r.end+'，投资收益合计 '+money45(r.total)+' 万元。其中金额绝对值最大的一项是'+top[0]+'收益，金额 '+money45(top[1])+' 万元。</p>'+jump(r.id,'图解年报分项')+'</div>'
+ }
+ const p=b.pairs[0],[x,y,peer]=sample45(p)
+ return '<div class="peek45"><b>'+esc(x.short)+'　/　'+esc(y.short)+'</b><p>'+p.dates[0]+' 至 '+p.dates.at(-1)+'，'+p.n+' 个同期区间里有 '+p.down+' 次同时下跌，'+p.other+' 次涨跌相反。区间收益相关系数为 '+p.corr.toFixed(2)+'。</p>'+jump(p.groups[0],'查看同期净值')+'</div>'
+}
+function movements45(p){
+ const [x,y]=sample45(p),a=new Map(x.points),b=new Map(y.points)
+ return p.dates.slice(1).map((d,i)=>({l:p.dates[i],r:d,x:a.get(d)/a.get(p.dates[i])-1,y:b.get(d)/b.get(p.dates[i])-1}))
+}
+function scatter45(p){
+ const v=movements45(p),max=Math.max(.01,Math.ceil(100*Math.max(...v.flatMap(t=>[Math.abs(t.x),Math.abs(t.y)])))/100)
+ const coord=(n)=>n*115/max
+ const dots=v.map((u,i)=>'<circle fill="'+(u.x<0&&u.y<0?'#c77313':u.x*u.y<0?'#107e89':'#1b63e3')+'" stroke="#fff" stroke-width="1.25" fill-opacity=".88" data-idx="'+i+'" cx="'+(211+coord(u.x))+'" cy="'+(134-coord(u.y))+'" r="5.2"/>').join('')
+ const maxLabel=(max*100).toFixed(0)+'%'
+ return '<div class="scatter45"><svg viewBox="0 0 422 280" role="img" aria-label="横轴是第一只产品区间收益，纵轴是第二只。左下角两者同时下跌。"><rect x="96" y="134" width="115" height="115" fill="#fff1d6"/><rect x="211" y="19" width="115" height="115" fill="#e4efff"/><g stroke="#b5cce6" fill="none"><rect x="96" y="19" width="230" height="230"/><path d="M96 134H326 M211 19V249" stroke="#8daaca"/><path d="M96 76.5H326 M96 191.5H326 M153.5 19V249 M268.5 19V249" stroke-dasharray="2 4" opacity=".7"/></g><g font-size="12" fill="#426287"><text x="15" y="34">一跌一涨</text><text x="15" y="245" fill="#955609">同时下跌</text><text x="342" y="34" fill="#155ec3">同时上涨</text><text x="342" y="245">一涨一跌</text><text x="211" y="13" text-anchor="middle">+'+maxLabel+'</text><text x="211" y="266" text-anchor="middle">−'+maxLabel+'</text><text x="90" y="138" text-anchor="end">−'+maxLabel+'</text><text x="332" y="138">+'+maxLabel+'</text></g>'+dots+'<circle class="ring45" r="8" fill="none" stroke="#0a355d" stroke-width="1.6"/></svg><div class="hover45" tabindex="0" aria-label="用左右方向键逐个核对日期"></div></div>'
+}
+function sampleOption45(p){const [x,y,peer]=sample45(p);return (p.groups.includes('COMMON45-42')?'跨策略　':'')+x.short+' × '+peer.name+' '+y.short+' · '+p.n+' 期'}
+function article45(num,modalView=false,focus=''){
+ const p=m.bridge45.pairs[num],[x,y,peer]=sample45(p),g=group45(focus||p.groups[0])
+ const trim=t=>t.replace(/私募证券投资基金/g,'').replace(/量化私募投资基金/g,'')
+ const dual=p.early!=null&&p.late!=null
+ const legend='<div class="legend45"><div><i>横</i>'+esc(trim(x.name))+'</div><div><i>纵</i>'+esc(trim(y.name))+'</div></div>'
+ return '<div class="grid45 paired45" data-series="'+num+'"><div class="left45"><div class="eyebrow45">'+esc(g.label)+'　·　'+p.dates[0]+' 至 '+p.dates.at(-1)+'</div>'+legend+'<div class="metrics45"><span><b>'+p.corr.toFixed(2)+'</b>收益相关系数</span><span><b>'+p.down+'<em> / '+p.n+'</em></b>同时下跌</span><span><b>'+p.other+'</b>涨跌相反</span></div>'+(dual?'<p class="half45">分段相关系数　前 '+Math.floor(p.n/2)+' 期 <b>'+p.early.toFixed(2)+'</b>　后 '+Math.ceil(p.n/2)+' 期 <b>'+p.late.toFixed(2)+'</b></p>':'')+'<p class="caption45">'+(g.tag==='股'?'两只产品通过不同交易安排承担股票方向风险，净敞口取决于当期仓位与对冲。':(g.tag==='指'&&/商品|黄金/.test(x.name+y.name))?'基准涉及不同资产。比较的是各自跟随基准的风险，标的与方向可能不同。':'两边月末观测日相同。收益走势的相似程度会随区间变化，持仓重合需另查明细。')+'</p></div>'+scatter45(p)+'</div>'
+}
+function details45(num){
+ const p=m.bridge45.pairs[num],[x,y,t]=sample45(p)
+ const rows=movements45(p).map(v=>'<tr><td>'+v.l+' 至 '+v.r+'</td><td>'+rate45(v.x)+'</td><td>'+rate45(v.y)+'</td></tr>').join('')
+ return '<details class="table45"><summary>核对 '+p.n+' 个区间与计算方法</summary><p>各自取每月最后七天内末次复权净值，日期须完全相同。选择最长的连续重叠区间，等长时选较近期的一段。至少 12 个区间，按相邻端点涨跌计算皮尔逊相关系数。涨跌相反只统计一正一负。</p><table><thead><tr><th>起止日</th><th>横轴</th><th>纵轴</th></tr></thead><tbody>'+rows+'</tbody></table></details>'
+}
+function crossPanel45(id,slug='',chosen=-1){
+ const kit=m.bridge45,g=group45(id)
+ if(!g)return ''
+ const options=Object.entries(kit.groups).map(([i,v])=>[i,v.label])
+ const allPairs=kit.pairs.map((p,i)=>[p,i]).filter(([p])=>p.groups.includes(id))
+ const peers=data.filter(x=>x!==m&&opposite45(id,x))
+ const lead=allPairs[0]?.[0].peer
+ const y=peers.find(t=>t.slug===slug)||peers.find(t=>t.slug===lead)||peers[0]
+ const select=menu45('风险情境','factor',options,id)
+ if(!y)return '<div class="common45">'+select+'<p>当前范围只有'+esc(m.name)+'收录了这类情境。</p>'+itemButton(g.local,'查看本家策略 ↗','link42')+'</div>'
+ const lines=allPairs.filter(([p])=>p.peer===y.slug)
+ const num=lines.find(([p,i])=>chosen===i)?.[1]??lines[0]?.[1]
+ const groups=peers.map(x=>[x.slug,x.name+(allPairs.some(([p])=>p.peer===x.slug)?' · 可比净值':'')])
+ const path=t=>{
+   const sub=t.bridge45.groups[id]
+   const link=(k,label)=>t===m?itemButton(k,label,'action45'):'<button class="action45" data-other45="'+esc(t.slug)+'" data-point="'+esc(k)+'">'+esc(label)+'</button>'
+   const here=num===undefined?null:kit.pairs[num][t===m?'x':'y']
+   const other=(t===m?y:m).bridge45.groups[id]
+   const ways=here?sub.ways.filter(x=>x.samples.includes(here)):sub.ways.filter(x=>id!=='COMMON45-42'||other.ways.some(z=>z.source!==x.source))
+   const research=[...new Set(ways.flatMap(x=>x.research))].join('、')
+   return '<section><small>'+esc(t.name)+(research?'　·　'+esc(research):'')+'</small>'+ways.map(a=>'<div>'+link(a.id,a.short+' ↗')+'<p>'+esc(a.action)+'</p></div>').join('')+'</section>'
+ }
+ return '<div class="common45" data-hub="'+id+'" data-peer="'+esc(y.slug)+'"><div class="menus45">'+select+menu45('对照管理人','peer',groups,y.slug)+'</div><div class="paths45">'+path(m)+path(y)+'</div><div class="readout45"><b>'+esc(g.label)+'</b>　'+esc(g.body)+' <span>核对　'+esc(g.watch)+'</span></div>'+
+ (num!==undefined?((lines.length>1?menu45('净值组合','combo',lines.map(([p,i])=>[i,sampleOption45(p)]),num):'')+article45(num,true,id)+details45(num)):'<p class="caption45">这两条策略缺少连续 12 个可比区间或对应净值，当前按材料比较交易机制。</p>')+'</div>'
+}
+function annual45(r,compact=false){
+ const vals=Object.entries(r.values).filter(([k,x])=>x).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))
+ const max=Math.max(...vals.map(q=>Math.abs(q[1])))
+ const rows=vals.map(([k,y])=>'<div class="barrow45"><span>'+esc(k)+'</span><div><i class="'+(y>0?'plus45':'minus45')+'" style="width:'+Math.abs(y)*50/max+'%"></i></div><strong>'+money45(y)+'</strong></div>').join('')
+ return '<div class="grid45 annual45"><div class="left45"><small>'+r.begin+' 至 '+r.end+'　·　万元</small><b class="account45">'+esc(r.name)+'</b><div class="metrics45"><span><b>'+money45(r.total)+'</b>投资收益合计</span></div><p class="half45">另列公允价值变动收益 <b>'+money45(r.fair)+'</b></p><p class="caption45">利润表按主产品列示。金额受资金规模影响，单项盈亏还需结合其他科目解读。</p></div><div class="ledger45"><small>投资收益分项　·　非零金额</small>'+rows+'<small>负值在左，正值在右　·　按元核算后取整至百元</small></div></div>'
+}
+function clueDetail45(r,d){
+ return '<div class="cue45"><small>'+esc(r.scope)+'</small><h4>'+esc(r.sub)+'</h4><p>'+esc(r.body)+'</p><div class="frame43"><b>'+esc(r.ex)+'</b><p>待核材料　'+esc(r.check)+'</p></div>'+
+ r.direct.map(([src,i,j,k])=>'<p>'+esc(k)+'</p>'+refLine(src,d,i,'L'+i+'–'+j)).join('')+
+ r.proof.map(k=>itemButton(k,'查看对应资料 ↗','link42')).join(' ')+itemButton(r.pid,'查看产品 ↗','link42')+'</div>'
+}
+function resume45(row,where){
+ if(row.kind==='common'&&where.startsWith('pair:')){
+   const [,peer,combo]=where.split(':')
+   if(opposite45(row.id,by45(peer))){
+     const i=combo?m.bridge45.pairs.findIndex(p=>p.peer===peer&&p.groups.includes(row.id)&&p.x+'~'+p.y===combo):-1
+     swap45(row.id,peer,i)
+     return
+   }
+ }
+ hook45(modal)
+}
+function detail45(r,d,base){
+ if(r.kind==='common')return base+crossPanel45(r.id)
+ if(r.kind==='annual')return base+annual45(r)+refLine(r.s,d,r.l1,'L'+r.l1+'–'+r.l2)+(r.pid?itemButton(r.pid,'产品资料 ↗','link42'):'')
+ return base+clueDetail45(r,d)
+}
+function screen45(c){
+ const kit=m.bridge45
+ const pair=c.art==='mix45',rs=pair?kit.pairs:kit.annual
+ let menu=rs.length>1?menu45(pair?'对照样本':'年报样本','stage',rs.map((p,i)=>[i,pair?sampleOption45(p):p.name]),0):''
+ if(pair&&rs.some(p=>p.groups.includes('COMMON45-42'))&&rs.some(p=>!p.groups.includes('COMMON45-42'))){
+   menu='<div class="switch45"><select data-pick45="subset" aria-label="对照范围"><option value="all">全部样本</option><option value="within">同类情境</option><option value="different">跨策略 · 股市回落</option></select>'+menu.replace('<small>对照样本</small>','')+'</div>'
+ }
+ return '<figure class="board ms-board extra45" data-kind="'+c.art+'">'+menu+'<div class="content45">'+page45(c.art,0)+'</div></figure>'
+}
+function page45(kind,i){
+ const kit=m.bridge45
+ if(kind==='flow45')return annual45(kit.annual[i],true)+itemButton(kit.annual[i].id,'核对年报 ↗','action45')
+ const p=kit.pairs[i]
+ return article45(i)+'<button type="button" class="action45" data-window45="'+i+'">策略路径与全部区间 ↗</button>'
+}
+function hook45(box){
+ const root=$('.paired45',box)
+ if(root){
+    const p=m.bridge45.pairs[+root.dataset.series],v=movements45(p)
+    const canvas=$('.scatter45 svg',root),points=all('[data-idx]',canvas),ring=$('.ring45',canvas),label=$('.hover45',root)
+    let current=0
+    const mark=i=>{
+       current=Math.max(0,Math.min(v.length-1,i))
+       const c=points[current],r=v[current]
+       for(const a of ['cx','cy'])ring.setAttribute(a,c.getAttribute(a))
+       label.innerHTML=r.l+' — '+r.r+'　<b>横 '+rate45(r.x)+'</b>　<b>纵 '+rate45(r.y)+'</b>'
+    }
+    const hover=e=>{
+       const loc=new DOMPoint(e.clientX,e.clientY).matrixTransform(canvas.getScreenCTM().inverse())
+       const dist=points.map(c=>Math.hypot(c.cx.baseVal.value-loc.x,c.cy.baseVal.value-loc.y))
+       mark(dist.indexOf(Math.min(...dist)))
+    }
+    canvas.addEventListener('pointermove',hover);canvas.addEventListener('pointerdown',hover)
+    label.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.stopPropagation();e.preventDefault();mark(current+(e.key==='ArrowRight'?1:-1))}})
+    mark(v.length-1)
+    if(motion())points.forEach((pt,i)=>pt.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:370,delay:360*i/v.length,fill:'backwards'}))
+ }
+ if(motion())all('.barrow45 i',box).forEach((node,i)=>node.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:620,delay:i*66,fill:'backwards',easing:'cubic-bezier(.16,.8,.2,1)'}))
+}
+function swap45(id,slug,ix){
+ const host=$('.common45',modal)
+ if(!host)return
+ host.outerHTML=crossPanel45(id,slug,ix)
+ $('dialog h3>span').lastChild.textContent=group45(id).label+' · 跨管理人观察'
+ const rel=$('.rel-bar',modal);if(rel){const a=$('[data-edges]',rel);if(a)a.dataset.edges=id}
+ if(stack.length){
+   const w=$('.common45',modal),p=m.bridge45.pairs[+$('.paired45',w)?.dataset.series]
+   stack.at(-1).id=id
+   stack.at(-1).where='pair:'+w.dataset.peer+ (p?':'+p.x+'~'+p.y:'')
+ }
+ hook45(modal)
+}
+document.addEventListener('change',e=>{
+ const x=e.target,pick=x.dataset.pick45;if(!pick)return
+ if(pick==='subset'){
+    const card=x.closest('.extra45'),sel=$('select[data-pick45="stage"]',card)
+    const opts=m.bridge45.pairs.map((p,i)=>[i,p]).filter(([i,p])=>x.value==='all'||p.groups.includes('COMMON45-42')===(x.value==='different'))
+    sel.replaceChildren(...opts.map(([i,p])=>new Option(sampleOption45(p),String(i))))
+    sel.dispatchEvent(new Event('change',{bubbles:true}));return
+ }
+ if(pick==='stage'){
+    const card=x.closest('.extra45'),host=$('.content45',card)
+    host.innerHTML=page45(card.dataset.kind,+x.value)
+    const kit=m.bridge45,fields=kit.annual[+x.value]?.values,kind=card.dataset.kind
+    const t=kind==='mix45'?(kit.pairs[+x.value].groups.includes('COMMON45-42')?'策略不同，股市风险在哪相遇':'同类风险，涨跌有多同步'):fields['股票']*fields['衍生工具']<0?'股票与衍生工具，一正一负':'投资收益由哪些项目构成'
+    $('.copy h1',card.closest('.scene')).innerHTML=headline(t)
+    hook45(host);return
+ }
+ const ds=x.closest('.common45').dataset
+ swap45(pick==='factor'?x.value:ds.hub,pick==='factor'?'':pick==='peer'?x.value:ds.peer,pick==='combo'?+x.value:-1)
+})
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest?.('[data-other45],[data-window45],[data-cues45]');if(!btn)return
+ if(btn.hasAttribute('data-cues45')){
+    const slug=m.slug,d=await packet(slug);if(slug!==m.slug)return
+    openDialog(m.name+' · 产品补证',d.clues.map(r=>'<p>'+itemButton(r.id,r.title,'action45')+'</p>').join(''),'wide');return
+ }
+ if(btn.dataset.other45){
+    go(btn.dataset.other45,'a',0,0,false);await explore(btn.dataset.point);return
+ }
+ const i=+btn.dataset.window45,p=m.bridge45.pairs[i],key=p.groups[0]
+ await explore(key)
+ if(modal.open)swap45(key,p.peer,i)
+})
+
 function route44(x){
  return '<button class="link42" data-record="'+esc(x.target)+'">风险分析 ↗</button>'
 }
