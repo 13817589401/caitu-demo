@@ -1117,7 +1117,7 @@ function packet(name){
 const chapterMap=[
  ['profile','主体与公司','公司主体',[['facts','主体事实']]],
  ['team','团队与投研','团队投研',[['people','团队成员'],['facts','投研事实']]],
- ['strategies','策略体系','策略机制',[['methods','研究方法'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
+ ['strategies','策略体系','策略机制',[['methods','研究方法'],['interpretations','产品与方法解析'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
  ['products','产品与份额','产品身份',[['products','产品与份额'],['facts','身份事实'],['relationships','产品关系']]],
  ['terms','条款与运作','条款运作',[['assertions','台账条款'],['contracts','合同版本'],['facts','运作事实']]],
  ['performance','业绩与观察','业绩观察',[['series','历史净值'],['observations','期间观察'],['facts','业绩事实']]],
@@ -1155,6 +1155,7 @@ function prepare(d){
   }
  }
  for(const n of profile?.samples||[])if(!d.series.some(a=>a.id===n.id))d.series.push({...n,title:n.name,category:'历史净值',kind:'nav'})
+ d.interpretations ||= []
  d.index=new Map();d.edges=new Map();d.sections=[]
  for(const key of new Set(chapterMap.flatMap(x=>x[3].map(z=>z[0])))){
   for(const row of d[key])d.index.set(row.id,row)
@@ -1166,7 +1167,7 @@ function prepare(d){
    try{const p=JSON.parse(obj.body);obj.body=[p.test_result,p.description,p.summary,p.conclusion,p.text].find(s=>typeof s==='string'&&/[\u4e00-\u9fff]/.test(s))||''}catch{}
   }
   if(!obj.kind)obj.kind=kind
-  obj.category=obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display
+  obj.category=obj.kind==='explanation'?'产品与方法解析':obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display
   if(obj.date&&typeof obj.date==='object')obj.date=[obj.date.from,obj.date.to].filter(x=>typeof x==='string'&&x).join(' 至 ')
   if(obj.date&&/^(unknown|unclear|undated|unspecified|n\/a|null|none|missing|待核)$/i.test(String(obj.date)))obj.date=''
   const pretty=human(obj.title||obj.name||n[2],'')
@@ -1506,6 +1507,7 @@ function renderDetail(r,d){
  const context=rowText(r,d)
  const body=humanBody(r,d)
  const base='<div class="rel-bar"><span>'+esc([r.category,context].filter(Boolean).join(' · '))+'</span>'+(d.edges.has(r.id)?inlineLink('graph?node='+r.id,'图谱关系'):'')+'</div>'
+ if(r.kind==='explanation')return describe43(r,d,base)
  if(r.kind==='method')return research42(r,d,base)
  if(r.kind==='facet')return facet42(r,d,base)
  if(r.kind==='nav'){
@@ -1515,7 +1517,7 @@ function renderDetail(r,d){
  let html=base+(body?'<p class="fulltext">'+esc(body)+'</p>':'')+presentFields(r,d)
  const ties=(label,arr)=>!arr.length?'':'<div class="cross-link"><b>'+label+'</b>'+arr.slice(0,4).map(x=>itemButton(x.id,x.title,'text-action')).join('')+(arr.length>4?fold('其他'+label,arr.slice(4)):'')+'</div>'
  if(r.unresolved)html+='<p>所属产品或份额待核对。</p>'
- if(r.kind==='strategy'||isProduct)html+=cross42(r,d)
+ if(r.kind==='strategy'||isProduct)html+=cross42(r,d)+note43(r,d)+ties43(r,d)
  if(r.kind==='strategy')html+=ties('对应产品与份额',[...(d.holdings.get(r.id)||[])])
  const owner=d.index.get(r.ownerId)
  if(owner&&owner!==r&&['fact','assertion'].includes(r.kind)&&['strategy','product','share'].includes(owner.kind))html+=ties(owner.kind==='strategy'?'所属策略':'适用对象',[owner])
@@ -1556,7 +1558,7 @@ function relationTrail(d){
 }
 function linkedRows(d,r){
  const nodes=new Map()
- const rank={strategy:0,product:1,share:2,contract:3,nav:4,person:5,fact:6,assertion:7,source:8}
+ const rank={explanation:-1,strategy:0,product:1,share:2,contract:3,nav:4,person:5,fact:6,assertion:7,source:8}
  for(const [id,rel,arrow] of d.edges.get(r.id)||[]){
   const t=d.index.get(id)
   if(!t)continue
@@ -2354,7 +2356,7 @@ function lensBoard42(c){
   const label=matrix?(q.tags.join(' · ')||'产品策略'):q.lab
   return '<div class="plate42"><div class="intro42"><span>'+esc(label)+'</span><i></i></div>'+
   (matrix?itemButton(q.sid,q.line+' ↗','title42'):'<strong class="title42">'+esc(q.title)+'</strong>')+
-  (matrix?itemButton(q.pid,q.name+' ↗','desc42'):'<span class="desc42">'+esc(q.body)+'</span>')+
+  (matrix?itemButton(q.pid,q.name+' ↗','desc42'):'<span class="desc42">'+esc(q.body)+'</span>')+flow43(q)+
   '</div>'
  }).join('')
  return '<figure class="board ms-board lens42" style="--cells:'+list.length+'"><figcaption>'+esc(c.caption)+'</figcaption><div class="plates42">'+lines+'</div></figure>'
@@ -2363,6 +2365,36 @@ function research42(r,d,base){
  const row=(id,label)=>d.index.has(id)?itemButton(id,label||d.index.get(id).title,'text-action'):''
  return base+'<div class="study42"><small>研究归类</small><div>'+row(r.sid,r.body)+'</div><small>对应策略</small><div>'+r.lines.map(id=>row(id)).join('')+'</div><small>归类依据</small><div>'+row(r.proof,'查看完整资料 ↗')+'</div></div>'
 }
+function describe43(r,d,base){
+ const row=(id,title)=>d.index.has(id)?itemButton(id,title||d.index.get(id).title,'link42'):''
+ const proofs=r.refs.map((id,i)=>{const f=d.index.get(id)
+  return '<div class="facet42"><small>台账摘录 '+(i+1)+'</small><p>'+esc(humanBody(f,d).split(' 原始摘录：')[0].slice(0,220))+'</p>'+row(id,'查看完整资料 ↗')+'</div>'
+ }).join('')
+ return base+'<section class="frame43"><small>'+esc(r.label)+'</small><p>'+esc(r.body)+'</p>'+row(r.target)+(r.link?row(r.link,'对照分支 · '+d.index.get(r.link).title):'')+'</section>'+proofs
+}
+function note43(r,d){
+ const sid=r.props?.primary_strategy_line_id,k=r.id
+ const l=d.interpretations.find(t=>t.target===k||t.target===sid)
+ const ctx=r.review43
+ if(!l&&(!ctx||r.ties43?.length))return ''
+ if(l)return '<section class="frame43"><small>'+esc(l.label)+'</small><b>'+esc(l.short)+'</b><p>'+esc(l.body)+'</p>'+itemButton(l.id,'查看依据与对象 ↗','link42')+'</section>'
+ return '<section class="frame43"><small>'+esc(ctx.kind)+'</small><p>'+esc(ctx.text)+'</p>'+(ctx.parent&&d.index.has(ctx.parent)?itemButton(ctx.parent,'查看所属产品 ↗','link42'):'')+'</section>'
+}
+function ties43(r,d){
+ if(!r.ties43)return ''
+ return '<div class="frame43">'+r.ties43.map(z=>'<small>'+esc(z.kind)+'</small><p>'+esc(z.msg)+'</p>'+itemButton(z.key,d.index.get(z.key).title,'link42')+itemButton(z.proof,'查看依据 ↗','link42')).join('')+'</div>'
+}
+function flow43(q){
+ if(q.weights){
+   const total=q.weights.reduce((a,p)=>a+p[1],0),fmt=x=>total===3?'⅓':x+'%'
+   const legend=q.weights.map(([label,x])=>'<span><i></i>'+esc(label)+' <b>'+fmt(x)+'</b></span>').join('')
+   const bar=q.weights.map(([label,x])=>'<i style="flex:'+x+'" class="'+(label==='未列'?'empty':'')+'"></i>').join('')
+   return '<div class="weights43" aria-label="'+esc(q.prefix||'材料比例')+'"><div>'+bar+'</div><section>'+legend+'</section></div>'
+ }
+ if(!q.flow)return ''
+ return '<div class="flow43"><strong>'+esc(q.flow[0])+'</strong><div><small>'+esc(q.flow[1])+'</small><i></i></div><strong>'+esc(q.flow[2])+'</strong></div>'
+}
+
 function cross42(r,d){
  const sid=r.kind==='strategy'?r.id:r.props?.primary_strategy_line_id
  const methods=d.methods.filter(t=>t.lines.includes(sid))
