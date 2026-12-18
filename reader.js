@@ -1117,7 +1117,7 @@ function packet(name){
 const chapterMap=[
  ['profile','主体与公司','公司主体',[['facts','主体事实']]],
  ['team','团队与投研','团队投研',[['people','团队成员'],['facts','投研事实']]],
- ['strategies','策略体系','策略机制',[['methods','研究方法'],['interpretations','产品与方法解析'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
+ ['strategies','策略体系','策略机制',[['methods','研究方法'],['drivers','风险来源'],['checks','风险观察'],['interpretations','产品与方法解析'],['strategies','策略与分支'],['facets','材料专题'],['facts','方法与风险'],['qas','材料问答'],['visuals','图表资料']]],
  ['products','产品与份额','产品身份',[['products','产品与份额'],['facts','身份事实'],['relationships','产品关系']]],
  ['terms','条款与运作','条款运作',[['assertions','台账条款'],['contracts','合同版本'],['facts','运作事实']]],
  ['performance','业绩与观察','业绩观察',[['series','历史净值'],['observations','期间观察'],['facts','业绩事实']]],
@@ -1155,7 +1155,7 @@ function prepare(d){
   }
  }
  for(const n of profile?.samples||[])if(!d.series.some(a=>a.id===n.id))d.series.push({...n,title:n.name,category:'历史净值',kind:'nav'})
- d.interpretations ||= []
+ d.interpretations ||= [];d.drivers ||= [];d.checks ||= []
  d.index=new Map();d.edges=new Map();d.sections=[]
  for(const key of new Set(chapterMap.flatMap(x=>x[3].map(z=>z[0])))){
   for(const row of d[key])d.index.set(row.id,row)
@@ -1167,7 +1167,7 @@ function prepare(d){
    try{const p=JSON.parse(obj.body);obj.body=[p.test_result,p.description,p.summary,p.conclusion,p.text].find(s=>typeof s==='string'&&/[\u4e00-\u9fff]/.test(s))||''}catch{}
   }
   if(!obj.kind)obj.kind=kind
-  obj.category=obj.kind==='explanation'?'产品与方法解析':obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display
+  obj.category=obj.kind==='driver'?'风险来源':obj.kind==='risk'?'风险观察':obj.kind==='explanation'?'产品与方法解析':obj.kind==='method'?'研究方法':obj.kind==='facet'?'材料专题':display
   if(obj.date&&typeof obj.date==='object')obj.date=[obj.date.from,obj.date.to].filter(x=>typeof x==='string'&&x).join(' 至 ')
   if(obj.date&&/^(unknown|unclear|undated|unspecified|n\/a|null|none|missing|待核)$/i.test(String(obj.date)))obj.date=''
   const pretty=human(obj.title||obj.name||n[2],'')
@@ -1507,17 +1507,18 @@ function renderDetail(r,d){
  const context=rowText(r,d)
  const body=humanBody(r,d)
  const base='<div class="rel-bar"><span>'+esc([r.category,context].filter(Boolean).join(' · '))+'</span>'+(d.edges.has(r.id)?inlineLink('graph?node='+r.id,'图谱关系'):'')+'</div>'
+ if(['driver','risk'].includes(r.kind))return detail44(r,d,base)
  if(r.kind==='explanation')return describe43(r,d,base)
  if(r.kind==='method')return research42(r,d,base)
  if(r.kind==='facet')return facet42(r,d,base)
  if(r.kind==='nav'){
   const pp=r.points
-  return base+'<p>'+esc(sampleLine(r))+'</p><p>'+esc(r.source.name)+' · '+esc(r.source.coverage)+' · 复权净值 · '+pp.length+' 个观测点</p><div class="anchor-values">'+[['起点',0],['回撤峰值',r.peak],['回撤谷值',r.trough],['期末',pp.length-1]].map(([t,i])=>'<div><b>'+t+'</b> '+pp[i][0]+'　'+pp[i][1].toFixed(4)+'</div>').join('')+'</div>'+itemButton(r.productId,d.index.get(r.productId)?.title||'产品与份额','text-action')
+  return base+'<p>'+esc(sampleLine(r))+'</p><p>'+esc(r.source.name)+' · '+esc(r.source.coverage)+' · 复权净值 · '+pp.length+' 个观测点</p><div class="anchor-values">'+[['起点',0],['回撤峰值',r.peak],['回撤谷值',r.trough],['期末',pp.length-1]].map(([t,i])=>'<div><b>'+t+'</b> '+pp[i][0]+'　'+pp[i][1].toFixed(4)+'</div>').join('')+'</div>'+itemButton(r.productId,d.index.get(r.productId)?.title||'产品与份额','text-action')+summary44(r.id)
  }
  let html=base+(body?'<p class="fulltext">'+esc(body)+'</p>':'')+presentFields(r,d)
  const ties=(label,arr)=>!arr.length?'':'<div class="cross-link"><b>'+label+'</b>'+arr.slice(0,4).map(x=>itemButton(x.id,x.title,'text-action')).join('')+(arr.length>4?fold('其他'+label,arr.slice(4)):'')+'</div>'
  if(r.unresolved)html+='<p>所属产品或份额待核对。</p>'
- if(r.kind==='strategy'||isProduct)html+=cross42(r,d)+note43(r,d)+ties43(r,d)
+ if(r.kind==='strategy'||isProduct)html+=cross42(r,d)+note43(r,d)+ties43(r,d)+related44(r,d)
  if(r.kind==='strategy')html+=ties('对应产品与份额',[...(d.holdings.get(r.id)||[])])
  const owner=d.index.get(r.ownerId)
  if(owner&&owner!==r&&['fact','assertion'].includes(r.kind)&&['strategy','product','share'].includes(owner.kind))html+=ties(owner.kind==='strategy'?'所属策略':'适用对象',[owner])
@@ -1558,7 +1559,7 @@ function relationTrail(d){
 }
 function linkedRows(d,r){
  const nodes=new Map()
- const rank={explanation:-1,strategy:0,product:1,share:2,contract:3,nav:4,person:5,fact:6,assertion:7,source:8}
+ const rank={driver:-3,risk:-2,explanation:-1,strategy:0,product:1,share:2,contract:3,nav:4,person:5,fact:6,assertion:7,source:8}
  for(const [id,rel,arrow] of d.edges.get(r.id)||[]){
   const t=d.index.get(id)
   if(!t)continue
@@ -1762,7 +1763,7 @@ function reboundSummary(s){
 }
 function historyPanel(i=0){
  const s=choices()[i],a=s.points,p=coords(s,245,74,3,3,6,6),f=s.peak,t=s.trough
- return '<div class="history-top"><b>'+esc(m.original&&!i?s.name+' · '+s.strategy:s.strategy)+'</b>'+(choices().length>1?'<label>切换产品 <select aria-label="概要净值产品" data-do="history">'+choices().map((o,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+esc(o.short)+'</option>').join('')+'</select></label>':'')+'</div><div class="span-dates">'+a[0][0]+' 至 '+a.at(-1)[0]+'　·　'+esc(s.source.name)+'　·　'+a.length+' 个观测点</div><div class="history-plot"><div class="spark"><svg viewBox="0 0 245 74" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="'+a.length+'" aria-label="复权净值" data-mini="'+i+'"><g class="reveal"><rect x="'+p[f][0]+'" width="'+(p[t][0]-p[f][0])+'" height="74" fill="#ffdd62" opacity=".3"/><polyline fill="none" stroke="#0566b9" stroke-width="1.8" points="'+p.join(' ')+'"/><polyline fill="none" stroke="#aa7108" stroke-width="2.3" points="'+p.slice(f,t+1).join(' ')+'"/></g><circle cx="'+p.at(-1)[0]+'" cy="'+p.at(-1)[1]+'" r="3" fill="#004e9d"/></svg><output>'+a.at(-1)[0]+'　'+a.at(-1)[1].toFixed(4)+'</output></div><span>区间收益<b>'+pct(s.return)+'</b></span><span>最大回撤<b>'+pct(s.drawdown)+'</b></span></div><div class="span-dates">回撤峰谷　'+a[f][0]+' 至 '+a[t][0]+'</div>'+reboundSummary(s)+'<div class="history-foot">'+itemButton(s.id,'净值口径','inline-action')+(m.b.some(c=>c.v==='V7')?'<button class="inline-action" data-do="nav/'+i+'">查看净值与回撤 ↗</button>':'')+'</div>'
+ return '<div class="history-top"><b>'+esc(m.original&&!i?s.name+' · '+s.strategy:s.strategy)+'</b>'+(choices().length>1?'<label>切换产品 <select aria-label="概要净值产品" data-do="history">'+choices().map((o,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+esc(o.short)+'</option>').join('')+'</select></label>':'')+'</div><div class="span-dates">'+a[0][0]+' 至 '+a.at(-1)[0]+'　·　'+esc(s.source.name)+'　·　'+a.length+' 个观测点</div><div class="history-plot"><div class="spark"><svg viewBox="0 0 245 74" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="'+a.length+'" aria-label="复权净值" data-mini="'+i+'"><g class="reveal"><rect x="'+p[f][0]+'" width="'+(p[t][0]-p[f][0])+'" height="74" fill="#ffdd62" opacity=".3"/><polyline fill="none" stroke="#0566b9" stroke-width="1.8" points="'+p.join(' ')+'"/><polyline fill="none" stroke="#aa7108" stroke-width="2.3" points="'+p.slice(f,t+1).join(' ')+'"/></g><circle cx="'+p.at(-1)[0]+'" cy="'+p.at(-1)[1]+'" r="3" fill="#004e9d"/></svg><output>'+a.at(-1)[0]+'　'+a.at(-1)[1].toFixed(4)+'</output></div><span>区间收益<b>'+pct(s.return)+'</b></span><span>最大回撤<b>'+pct(s.drawdown)+'</b></span></div><div class="span-dates">回撤峰谷　'+a[f][0]+' 至 '+a[t][0]+'</div>'+reboundSummary(s)+summary44(s.id)+'<div class="history-foot">'+itemButton(s.id,'净值口径','inline-action')+(m.b.some(c=>c.v==='V7')?'<button class="inline-action" data-do="nav/'+i+'">查看净值与回撤 ↗</button>':'')+'</div>'
 }
 function changeHistory(el){
  const row=el.closest('.row'),value=+el.value,box=el.closest('.history')
@@ -2184,6 +2185,7 @@ function msScale(ticks){
  return '<div class="ms-axis" aria-hidden="true">'+ticks.map(v=>'<span>'+v+'</span>').join('')+'</div>'
 }
 function msMini(o){
+ if(o.feature==='risk44')return sub44(o)
  if(['matrix42','lens42'].includes(o.feature))return sampleGrid42(o)
  if(!o.feature)return ''
  const a=m.lineage
@@ -2225,6 +2227,7 @@ function msDates(a){
     '<button class="ms-piece" data-keys="'+esc(ks)+'" aria-label="'+esc(t+' '+s)+'的依据"><time>'+t+'</time><span aria-hidden="true"></span><small>'+k+'</small><b>'+s+' <i aria-hidden="true">↗</i></b></button>').join('')+'</div></section>').join('')+'</div>'
 }
 function msBoard(c){
+ if(c.art==='driver44')return make44(c)
  if(['matrix42','lens42'].includes(c.art))return lensBoard42(c)
  if(c.art==='examples')return '<figure class="board ms-board ms-examples" style="--n:'+m.lineage.examples.length+'">'+m.lineage.examples.map(t=>'<div class="ms-piece"><small>'+esc(t.lab)+'</small><button data-record="'+esc(t.id)+'">'+esc(t.title)+' ↗</button><span>'+esc(t.goal)+'</span></div>').join('')+'</figure>' 
  const fn={ranking:msRanking,map:msMap,fork:msFork,risk:msRisk,reuse:msReuse,join:msJoin,dates:msDates}[c.art]
@@ -2244,10 +2247,12 @@ function msStage(c,stage,scene){
  footer.append($('.note',copy),$('.cite',copy))
  scene.append(footer)
  if(c.art==='map')modelStage(footer,scene)
+ if(c.art==='driver44')footer.insertAdjacentHTML('beforeend',opt44(m.risk44))
  if(m.lineage.generic&&scene.offsetHeight>stage.clientHeight+1)scene.classList.add('snug')
 
 }
 function msMotion(scene,c){
+ if(c.art==='driver44'){draw44(scene);return}
  const ease='cubic-bezier(.18,.78,.22,1)'
  const enter=(nodes,delay,step=64)=>nodes.forEach((el,i)=>el.animate([{transform:'translateY(11px)',opacity:0},{transform:'none',opacity:1}],{duration:450,delay:delay+i*step,easing:ease,fill:'backwards'}))
  if(['matrix42','lens42'].includes(c.art)){
@@ -2313,12 +2318,84 @@ function msRanking(a){
  return first+'<svg class="ms-out" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 50H12C56 50 41 27 97 27"/><path d="M0 50H12C56 50 41 79 97 79"/></svg>'+right
 }
 
+
+// 所有线条表示推演步骤。数字只在有原始观察点的区间图中按比例绘制。
+function route44(x){
+ return '<button class="link42" data-record="'+esc(x.target)+'">风险分析 ↗</button>'
+}
+function sub44(q){
+ const c=m.risk44
+ return '<div class="brief44">'+c.pair.map((x,i)=>'<div><span>'+esc(x.lab)+'</span><section><b>'+esc(x.move)+'</b><p>'+esc(x.when+'，'+x.then+'。')+'</p></section>'+route44(x)+'</div>').join('')+'</div><button class="inline-action v44" data-do="origin/'+c.chapter+'">看风险图解 ↗</button>'
+}
+function detail44(r,d,base){
+ const to=(id,l)=>itemButton(id,l||d.index.get(id)?.title||'完整资料','link42')
+ const graph=(id)=>'<button class="link42" data-edges="'+esc(id)+'">图谱关系 ↗</button>'
+ if(r.kind==='risk')return base+'<div class="frame43"><b>'+esc(r.body)+'</b><p>核对指标　'+esc(r.watch)+'</p></div><h4>关联机制</h4>'+r.paths.map(z=>'<p>'+to(z)+'</p>').join('')
+ const source=r.proof.filter(k=>!r.sids.includes(k)).map(k=>{
+  const z=d.index.get(k)
+  return '<div class="facet42"><small>'+esc(z.kind==='fact'?'台账摘录':'策略登记')+'</small><p>'+esc(humanBody(z,d).split(' 原始摘录：')[0].slice(0,235))+'</p>'+to(k,'查看完整资料 ↗')+'</div>'
+ }).join('')
+ return base+'<div class="scope44">'+(r.methods.length?'<div><small>研究方向</small>'+r.methods.map(id=>to(id)).join('')+'</div>':'')+
+ '<div><small>'+esc(r.scope)+'</small><b>'+esc(r.action)+'</b>'+(r.only?to(r.only):r.sids.map(k=>to(k)).join(''))+'</div></div>'+
+ '<div class="frame43"><small>风险情境推演</small><b>'+esc(r.when)+'</b><p>'+esc(r.then)+'。</p><small>归因需核对</small><p>'+esc(r.watch)+'</p>'+to(r.watchId,'查看同类风险 ↗')+graph(r.watchId)+'</div>'+
+ (source?'<details class="rel-fold"><summary>设计依据</summary>'+source+'</details>':'')
+}
+function related44(r,d){
+ const ids=[...(m.risk44.only[r.id]||[]),...(m.risk44.byline[r.props?.primary_strategy_line_id||r.id]||[])]
+ const rows=ids.map(k=>d.index.get(k)).filter(Boolean)
+ if(!rows.length)return ''
+ const ns=m.risk44.windows.filter(p=>p.pid===r.id)
+ return '<section class="frame43 trace44"><small>'+(r.kind==='strategy'?'风险来源':'对应策略 · 风险情境')+'</small>'+rows.map((x,i)=>'<div><b>'+esc(x.label)+'</b><p>'+esc(x.when+'，'+x.then+'。')+'</p>'+itemButton(x.id,'查看机制与依据 ↗','link42')+'<button class="link42" data-edges="'+esc(x.id)+'">图谱关系 ↗</button></div>').join('')+
+ ns.map(w=>'<button type="button" class="link42" data-window44="'+w.i+'">回撤区间 · '+esc(w.short)+' ↗</button>').join('')+'</section>'
+}
+function make44(c){
+ const r=m.risk44
+ const waves='<svg class="strand44" viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">'+Array.from({length:7},(_,i)=>'<path pathLength="1" d="M0 '+(22+i*3.3)+' C36 '+(22+i*3.3)+' 53 32 95 32"/>').join('')+'<circle cx="95" cy="32" r="2.8"/></svg>'
+ return '<figure class="board ms-board circuit44"><div class="head44"><span>组合设计</span><span>情境变化</span><span>可能影响</span></div>'+
+ r.pair.map((x,i)=>'<div class="way44"><div class="start44"><strong>'+esc(x.lab)+'</strong><p>'+esc(x.move)+'</p>'+cite({title:x.lab,keys:x.keys})+'</div>'+waves+
+ '<section class="cause44"><span>'+esc(x.label)+'</span><b>'+esc(x.when)+'</b></section><svg class="end44" viewBox="0 0 88 24" aria-hidden="true"><path pathLength="1" d="M2 12 H84 M76 6 L84 12 L76 18"/></svg><div class="effect44"><b>'+esc(x.then)+'</b><small>观察　'+esc(x.watch)+'</small></div></div>').join('')+'</figure>'
+}
+function draw44(scene){
+ const easing='cubic-bezier(.22,.78,.22,1)'
+ all('.way44',scene).forEach((w,i)=>{
+    for(const [key,t] of [['.start44',0],['.cause44',320],['.effect44',660]]){
+        $(key,w).animate([{opacity:0,transform:'translate(0,8px)'},{opacity:1,transform:'none'}],{easing,duration:460,delay:100+t+i*108,fill:'backwards'})
+    }
+    all('path',w).forEach((line,j)=>line.animate([{strokeDashoffset:1,opacity:0},{strokeDashoffset:0,opacity:1}],{easing,duration:600,delay:140+i*108+j*45,fill:'backwards'}))
+ })
+}
+function opt44(c){
+ const ok=c.windows.filter(v=>v.common.length)
+ return ok.length?'<button type="button" class="cite" data-window44="'+ok[0].i+'">同区间净值 ↗</button>':''
+}
+function summary44(k){
+ const w=m.risk44.windows.find(x=>x.id===k)
+ if(!w)return ''
+ return '<div class="seen44">'+(w.common.length?'同一回撤区间内，'+w.common.map(x=>esc(x.short)+' '+pct(x.ret)).join('，')+'。':'从峰值到谷值间隔 '+w.days+' 个自然日。')+
+ '<button class="link42" type="button" data-window44="'+w.i+'">'+(w.common.length?'比较同日样本':'核对峰谷净值')+' ↗</button></div>'
+}
+function window44(index){
+ const rows=m.risk44.windows,x=rows.find(q=>q.i===Number(index))
+ if(!x)return
+ const {high:a,low:b}=x
+ const items=[{name:x.name,ret:x.dd,lo:a[1],hi:b[1],id:x.id,pid:x.pid},...x.common]
+ const max=Math.max(.0001,...items.map(v=>Math.abs(v.ret)))
+ const bar=(v,i)=>'<section class="scale44"><div><strong>'+esc(v.name)+'</strong><b>'+pct(v.ret)+'</b></div><div class="bar44"><i class="'+(v.ret<0?'negative':'positive')+'" style="width:'+Math.abs(v.ret)*50/max+'%"></i></div>'+
+ '<div><span>'+esc(i?'同期涨跌 · 共同观测 '+v.n+' 日':'区间最大回撤 · 峰谷相隔 '+x.days+' 天')+'</span><span>'+v.lo.toFixed(4)+' → '+v.hi.toFixed(4)+'</span></div><div>'+itemButton(v.pid,'产品与策略 ↗','link42')+itemButton(v.id,'净值记录 ↗','link42')+'</div></section>'
+ const select=rows.length>1?'<label>回撤样本<select id="switch44">'+rows.map(z=>'<option value="'+z.i+'" '+(z.i===x.i?'selected':'')+'>'+esc(z.short)+'</option>').join('')+'</select></label>':''
+ const explain=x.common.length?'以首只样本的回撤峰谷定日期，其他样本计算同日起止的复权净值涨跌。':'只列出起止日均有真实净值且有至少三个共同观测日的对照样本。'
+ openDialog(m.name+' · 历史净值对照','<div class="observed44">'+select+'<h3>'+a[0]+' — '+b[0]+'</h3><p>'+explain+'</p>'+items.map(bar).join('')+'<p>横线中心为零。回撤归因需结合当期持仓、交易与成本。</p></div>','wide')
+ if(motion())all('.bar44 i',modal).forEach((z,i)=>z.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:480,delay:75*i,easing:'ease-out',fill:'backwards'}))
+}
+document.addEventListener('click',e=>{const a=e.target.closest?.('[data-window44]');if(a){e.preventDefault();window44(a.dataset.window44)}})
+document.addEventListener('change',e=>{if(e.target.id==='switch44'){window44(e.target.value);$('#switch44',modal)?.focus()}})
+
 function modelHero(){
  const z=m.model
  return '<div class="origin-brief"><div class="origin-kinds">'+z.roots.map(r=>'<button type="button" class="origin-open" data-method="'+r.c+'"><small>'+esc(r.role)+'</small>'+esc(r.name)+' <i>↗</i></button>').join('')+'</div><div class="origin-how">'+esc(z.how)+'</div></div>'
 }
 function originLine(z,r){
- return '<article class="origin-row"><header><b>'+esc(r.name)+'</b>'+cite({title:r.name,keys:[r.key]})+'</header><div class="origin-mechanism">'+esc(r.comment||r.risk)+'</div>'+
+ return '<article class="origin-row"><header><b>'+esc(r.name)+'</b>'+cite({title:r.name,keys:[r.key]})+'</header><div class="origin-mechanism">'+esc(r.comment||r.risk44||r.risk)+' '+itemButton(r.driver,'风险来源 ↗','link42')+'</div>'+
  r.lines.map(t=>'<div class="origin-entry">'+itemButton(t.id,t.title,'origin-record')+(t.sample?itemButton(t.sample[0],t.sample[1]+' ↗','origin-sample'):'<span></span>')+'<button class="origin-edge" data-edges="'+esc(t.id)+'">图谱关系 ↗</button></div>').join('')+'</article>'
 }
 function modelDrawer(code){
